@@ -66,6 +66,8 @@ export {
 	formatNamespacePath,
 	NamespacePath,
 	NamespacePathFromString,
+	sharedNamespacePath,
+	sharedNamespaceSegment,
 } from "./models/namespace-path.ts";
 export {
 	DeclarablePrincipalNameSchema,

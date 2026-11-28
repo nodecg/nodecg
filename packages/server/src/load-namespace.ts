@@ -7,11 +7,13 @@ import type {
 	InferNamespace,
 	WidestCustomRoutes,
 	WidestNamespaceFields,
+	WidestNamespaceManifest,
 } from "@nodecg/core";
 import {
+	findCaseClash,
 	formatNamespacePath,
-	manifestRolesKey,
 	NamespacePath,
+	sharedNamespacePath,
 } from "@nodecg/internal";
 import {
 	type ApplyLambdaToObjectValues,
@@ -29,6 +31,7 @@ import {
 	Layer,
 	Logger,
 	ManagedRuntime,
+	Option,
 	References,
 	Schema,
 	Scope,
@@ -116,6 +119,27 @@ export class UnimplementedChild extends Schema.TaggedError<UnimplementedChild>()
 	override readonly message = `Child "${this.child}" of namespace "${this.namespace}" is not implemented with its declared manifest`;
 }
 
+export class DuplicateSharedNamespace extends Schema.TaggedError<DuplicateSharedNamespace>()(
+	"DuplicateSharedNamespace",
+	{ namespace: Schema.String },
+) {
+	override readonly message = `Two different namespaces are shared under the name "${this.namespace}"`;
+}
+
+export class ConflictingSharedImplementations extends Schema.TaggedError<ConflictingSharedImplementations>()(
+	"ConflictingSharedImplementations",
+	{ namespace: Schema.String },
+) {
+	override readonly message = `Shared namespace "${this.namespace}" has more than one implementation`;
+}
+
+export class SharedNamespaceCaseClash extends Schema.TaggedError<SharedNamespaceCaseClash>()(
+	"SharedNamespaceCaseClash",
+	{ namespace: Schema.String, clash: Schema.String },
+) {
+	override readonly message = `Shared namespace "${this.namespace}" differs from "${this.clash}" only in case`;
+}
+
 // Catch a child implemented for another manifest of the same shape
 const checkChildren = Effect.fn(function* ({
 	manifest,
@@ -197,13 +221,12 @@ const prepareNamespace = Effect.fn("prepareNamespace")(function* <
 						attributes: { namespace: formatNamespacePath(namespace) },
 					}),
 				);
-	const { roles } = implemented.manifest[manifestRolesKey];
 	const registered: RegisteredNamespace = {
 		frontend: implemented.impl?.frontend,
 		customRoute: yield* buildCustomRoutes(implemented, ctx),
 		fields,
 	};
-	const roleLinks = resolveRoleLinks(namespace, roles);
+	const roleLinks = resolveRoleLinks(namespace, implemented.manifest);
 	return {
 		handles,
 		prepared: { namespace, registered, runOnLoad, roleLinks },
@@ -252,11 +275,61 @@ export const loadNamespaceEffect = Effect.fn(
 
 		yield* Effect.forEach(namespaces, checkChildren, { discard: true });
 
+		const sharedImplementations = new Map<
+			string,
+			WidenedImplementedNamespace
+		>();
+		for (const implemented of namespaces) {
+			if (!implemented.manifest.shared) {
+				continue;
+			}
+			const { namespace } = implemented.manifest;
+			const existing = sharedImplementations.get(namespace);
+			if (typeof existing === "undefined") {
+				sharedImplementations.set(namespace, implemented);
+				continue;
+			}
+			return yield* existing.manifest === implemented.manifest
+				? ConflictingSharedImplementations.make({ namespace })
+				: DuplicateSharedNamespace.make({ namespace });
+		}
+		const caseClash = findCaseClash(sharedImplementations.keys());
+		if (Option.isSome(caseClash)) {
+			return yield* SharedNamespaceCaseClash.make({
+				namespace: caseClash.value.name,
+				clash: caseClash.value.clash,
+			});
+		}
+
 		const internalServices = yield* Layer.build(ReplicantStoreService.layer);
 		const dataDir = yield* resolveDataDir();
 
 		return yield* Effect.gen(function* () {
 			const store = yield* ReplicantStoreService;
+			const sharedHandles = new WeakMap<WidestNamespaceManifest, unknown>();
+
+			const loadSharedTree = <
+				TreeS extends WidestNamespaceFields,
+				TreeCustomRoutes extends WidestCustomRoutes,
+			>(
+				implemented: ImplementedNamespace<TreeS, TreeCustomRoutes>,
+			) =>
+				Effect.gen(function* () {
+					const existing = sharedHandles.get(implemented.manifest);
+					if (typeof existing !== "undefined") {
+						// Set to the map right below
+						return {
+							handles: existing as NamespaceHandles<TreeS>,
+							prepared: [],
+						};
+					}
+					const tree = yield* loadTree(
+						implemented,
+						sharedNamespacePath(implemented.manifest.namespace),
+					);
+					sharedHandles.set(implemented.manifest, tree.handles);
+					return tree;
+				});
 
 			const loadTree = <
 				TreeS extends WidestNamespaceFields,
@@ -273,9 +346,11 @@ export const loadNamespaceEffect = Effect.fn(
 					const children = yield* mapEffectValues<
 						ImplementedNamespaceLambda,
 						PreparedTreeLambda
-					>()((child, key) => loadTree(child, Array.append(namespace, key)))(
-						implemented.impl?.children,
-					);
+					>()((child, key) =>
+						child.manifest.shared
+							? loadSharedTree(child)
+							: loadTree(child, Array.append(namespace, key)),
+					)(implemented.impl?.children);
 					const { handles, prepared } = yield* prepareNamespace(
 						namespace,
 						implemented,
@@ -296,7 +371,12 @@ export const loadNamespaceEffect = Effect.fn(
 			const {
 				handles: { loaded },
 				prepared,
-			} = yield* loadTree(root, [root.manifest.namespace]);
+			} = yield* loadTree(
+				root,
+				root.manifest.shared
+					? sharedNamespacePath(root.manifest.namespace)
+					: [root.manifest.namespace],
+			);
 			const registry = HashMap.fromIterable(
 				prepared.map(({ namespace, registered }) => [namespace, registered]),
 			);

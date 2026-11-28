@@ -1,5 +1,5 @@
 import { loadNamespace } from "@nodecg/client";
-import { describe, expect, onTestFinished, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
@@ -15,6 +15,34 @@ describe("children", () => {
 		const { assets } = root.children;
 
 		expect(await assets.replicant.files.get()).toBe(4);
+	});
+});
+
+describe("shared children", () => {
+	test("a read through one use sees a write through the other", async () => {
+		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const { first, second } = root.children;
+
+		await first.children.clock.replicant.value.set(3);
+
+		expect(await second.children.time.replicant.value.get()).toBe(3);
+	});
+
+	test("a subscriber at one use gets a write at the other", async () => {
+		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const { first, second } = root.children;
+		const received: number[] = [];
+		const cancel = second.children.time.replicant.value.subscribe((value) => {
+			received.push(value);
+		});
+		onTestFinished(() => cancel());
+		await vi.waitFor(() => expect(received).not.toHaveLength(0));
+
+		await first.children.clock.replicant.value.set(7);
+
+		await vi.waitFor(() => expect(received.at(-1)).toBe(7));
 	});
 });
 

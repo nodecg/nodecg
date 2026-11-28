@@ -20,6 +20,9 @@ import { implementNamespace } from "./implement-namespace.ts";
 import {
 	loadNamespace,
 	loadNamespaceEffect,
+	ConflictingSharedImplementations,
+	DuplicateSharedNamespace,
+	SharedNamespaceCaseClash,
 	UnimplementedChild,
 } from "./load-namespace.ts";
 import { ComputedCycle } from "./replicant-store.ts";
@@ -513,6 +516,156 @@ describe("children", () => {
 	);
 });
 
+describe("shared", () => {
+	const timeManifest = defineNamespace("time", {
+		shared: true,
+		replicant: { value: { schema: Schema.FiniteFromString } },
+	});
+
+	testInMemory(
+		"loads a namespace used by two parents once",
+		Effect.gen(function* () {
+			const onLoad = vi.fn();
+			const time = implementNamespace(timeManifest, {
+				seedReplicant: { value: () => 1 },
+				onLoad,
+			});
+			const first = implementNamespace(
+				defineNamespace("first", { children: { clock: timeManifest } }),
+				{ children: { clock: time } },
+			);
+			const second = implementNamespace(
+				defineNamespace("second", { children: { time: timeManifest } }),
+				{ children: { time } },
+			);
+			const parent = implementNamespace(
+				defineNamespace("parent", {
+					children: { first: first.manifest, second: second.manifest },
+				}),
+				{ children: { first, second } },
+			);
+
+			const handle = yield* loadNamespaceEffect(parent);
+			yield* Effect.promise(() =>
+				handle.children.first.children.clock.replicant.value.set(5),
+			);
+
+			expect(handle.children.second.children.time.replicant.value.get()).toBe(
+				5,
+			);
+			expect(onLoad).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ namespacePath: ["shared", "time"] }),
+			);
+		}),
+	);
+
+	testInMemory(
+		"loads a shared root at its home",
+		Effect.gen(function* () {
+			const onLoad = vi.fn();
+			const time = implementNamespace(timeManifest, {
+				seedReplicant: { value: () => 1 },
+				onLoad,
+			});
+
+			yield* loadNamespaceEffect(time);
+
+			expect(onLoad).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ namespacePath: ["shared", "time"] }),
+			);
+		}),
+	);
+
+	testInMemory(
+		"fails when a shared namespace has two implementations",
+		Effect.gen(function* () {
+			const parent = implementNamespace(
+				defineNamespace("parent", {
+					children: { first: timeManifest, second: timeManifest },
+				}),
+				{
+					children: {
+						first: implementNamespace(timeManifest, {
+							seedReplicant: { value: () => 1 },
+						}),
+						second: implementNamespace(timeManifest, {
+							seedReplicant: { value: () => 2 },
+						}),
+					},
+				},
+			);
+
+			const error = yield* loadNamespaceEffect(parent).pipe(Effect.flip);
+
+			expect(error).toStrictEqual(
+				ConflictingSharedImplementations.make({ namespace: "time" }),
+			);
+		}),
+	);
+
+	testInMemory(
+		"fails when two shared namespaces use one name",
+		Effect.gen(function* () {
+			const otherManifest = defineNamespace("time", {
+				shared: true,
+				replicant: { value: { schema: Schema.FiniteFromString } },
+			});
+			const parent = implementNamespace(
+				defineNamespace("parent", {
+					children: { first: timeManifest, second: otherManifest },
+				}),
+				{
+					children: {
+						first: implementNamespace(timeManifest, {
+							seedReplicant: { value: () => 1 },
+						}),
+						second: implementNamespace(otherManifest, {
+							seedReplicant: { value: () => 2 },
+						}),
+					},
+				},
+			);
+
+			const error = yield* loadNamespaceEffect(parent).pipe(Effect.flip);
+
+			expect(error).toStrictEqual(
+				DuplicateSharedNamespace.make({ namespace: "time" }),
+			);
+		}),
+	);
+
+	testInMemory(
+		"fails when two shared names differ only in case",
+		Effect.gen(function* () {
+			const otherManifest = defineNamespace("Time", {
+				shared: true,
+				replicant: { value: { schema: Schema.FiniteFromString } },
+			});
+			const parent = implementNamespace(
+				defineNamespace("parent", {
+					children: { first: timeManifest, second: otherManifest },
+				}),
+				{
+					children: {
+						first: implementNamespace(timeManifest, {
+							seedReplicant: { value: () => 1 },
+						}),
+						second: implementNamespace(otherManifest, {
+							seedReplicant: { value: () => 2 },
+						}),
+					},
+				},
+			);
+
+			const error = yield* loadNamespaceEffect(parent).pipe(Effect.flip);
+
+			expect(error).toStrictEqual(
+				SharedNamespaceCaseClash.make({ namespace: "Time", clash: "time" }),
+			);
+		}),
+	);
+});
+
 describe("loadNamespace", () => {
 	beforeEach(() => {
 		const dataDir = mkdtempSync(join(tmpdir(), "nodecg-load-"));
@@ -564,6 +717,36 @@ describe("loadNamespace", () => {
 
 		expect(storage.write).toHaveBeenCalledExactlyOnceWith(
 			["parent", "first"],
+			"value",
+			1,
+		);
+	});
+
+	test("seeds a shared child once under its home", async () => {
+		const storage = {
+			read: vi.fn<ReplicantRepository["read"]>((namespace, name) =>
+				ReplicantNotFound.make({ namespace, name }),
+			),
+			write: vi.fn<ReplicantRepository["write"]>(() => Effect.void),
+		} satisfies ReplicantRepository;
+		const child = implementNamespace(
+			defineNamespace("child", {
+				shared: true,
+				replicant: { value: { schema: Schema.Finite } },
+			}),
+			{ seedReplicant: { value: () => 1 } },
+		);
+		const parent = implementNamespace(
+			defineNamespace("parent", {
+				children: { first: child.manifest, second: child.manifest },
+			}),
+			{ children: { first: child, second: child } },
+		);
+
+		await loadNamespace(parent, { storage });
+
+		expect(storage.write).toHaveBeenCalledExactlyOnceWith(
+			["shared", "child"],
 			"value",
 			1,
 		);

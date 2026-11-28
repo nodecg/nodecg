@@ -12,6 +12,7 @@ import {
 	UndeniablePrincipalNameSchema,
 	type Principal,
 	type UndeclarableRoleName,
+	sharedNamespaceSegment,
 	type UnsafeNameKeys,
 	type ValidateFileSafeName,
 } from "@nodecg/internal";
@@ -105,10 +106,13 @@ export type EmptyNamespaceFields = {
 	readonly children: {};
 };
 
-export type WidestNamespaceManifests = Record<
+export type WidestNamespaceManifest = NamespaceManifest<
 	string,
-	NamespaceManifest<string, EmptyNamespaceFields, string>
+	EmptyNamespaceFields,
+	string
 >;
+
+export type WidestNamespaceManifests = Record<string, WidestNamespaceManifest>;
 
 export interface NamespaceManifest<
 	Namespace extends string,
@@ -117,6 +121,7 @@ export interface NamespaceManifest<
 	CustomRoutes extends WidestCustomRoutes = WidestCustomRoutes,
 > {
 	readonly namespace: Namespace;
+	readonly shared: boolean;
 	readonly roles: ReadonlySet<RoleNames>;
 
 	readonly replicant: {
@@ -526,6 +531,11 @@ const declareRoles = (
 	return { roles, principals };
 };
 
+type ValidateNamespaceName<Namespace extends string> =
+	Lowercase<Namespace> extends typeof sharedNamespaceSegment
+		? 'The name "shared" is reserved for shared namespaces'
+		: ValidateFileSafeName<Namespace>;
+
 export function defineNamespace<
 	const Namespace extends string,
 	Replicant extends Record<string, WidestFieldSchema> = {},
@@ -542,8 +552,9 @@ export function defineNamespace<
 	const DeclaredRoleName extends string = never,
 	Children extends WidestNamespaceManifests = {},
 >(
-	namespace: ValidateFileSafeName<Namespace>,
+	namespace: ValidateNamespaceName<Namespace>,
 	defineOption: {
+		shared?: boolean;
 		roles?: Record<DeclaredRoleName, RoleArg<NoInfer<Children>>> & {
 			[K in UndeclarableRoleName]?: never;
 		};
@@ -563,7 +574,7 @@ export function defineNamespace<
 		children?: Children & UnsafeNameKeys<Children> & CaseClashingKeys<Children>;
 	},
 ): NamespaceManifest<
-	ValidateFileSafeName<Namespace>,
+	ValidateNamespaceName<Namespace>,
 	{
 		replicant: { [K in keyof Replicant]: FieldDecoded<Replicant[K]> };
 		computed: { [K in keyof Computed]: FieldDecoded<Computed[K]> };
@@ -583,6 +594,9 @@ export function defineNamespace<
 		throw new Error(
 			`Namespace "${namespace}" must use only A-Z, a-z, 0-9, "_" and "-", and not be a Windows device name`,
 		);
+	}
+	if (namespace.toLowerCase() === sharedNamespaceSegment) {
+		throw new Error(`Namespace name "${namespace}" is reserved`);
 	}
 
 	const invalidReplicant = findInvalidName(namespace, defineOption.replicant);
@@ -667,6 +681,7 @@ export function defineNamespace<
 
 	return {
 		namespace,
+		shared: defineOption.shared ?? false,
 		roles: new Set(
 			Record.keys(
 				// roles is undefined only when DeclaredRoleName is never

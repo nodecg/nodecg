@@ -140,6 +140,13 @@ describe("defineNamespace", () => {
 			);
 		});
 
+		test("rejects the name shared in any case", () => {
+			// @ts-expect-error shared is reserved
+			expect(() => defineNamespace("Shared", {})).toThrow(
+				'Namespace name "Shared" is reserved',
+			);
+		});
+
 		test("rejects a replicant name outside the allowed characters", () => {
 			expect(() =>
 				defineNamespace("show", {

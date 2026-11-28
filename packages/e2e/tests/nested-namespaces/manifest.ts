@@ -17,6 +17,27 @@ export const nestAssetsManifest = defineNamespace("e2e-nest-assets", {
 	},
 });
 
+export const nestTimeManifest = defineNamespace("e2e-nest-time", {
+	shared: true,
+	replicant: {
+		value: {
+			schema: Schema.Finite,
+			permission: {
+				read: { everyone: "allow" },
+				write: { everyone: "allow" },
+			},
+		},
+	},
+});
+
+export const nestFirstManifest = defineNamespace("e2e-nest-first", {
+	children: { clock: nestTimeManifest },
+});
+
+export const nestSecondManifest = defineNamespace("e2e-nest-second", {
+	children: { time: nestTimeManifest },
+});
+
 export const nestManifest = defineNamespace("e2e-nest", {
 	roles: {
 		operator: {
@@ -25,5 +46,9 @@ export const nestManifest = defineNamespace("e2e-nest", {
 		},
 		viewer: { permission: [] },
 	},
-	children: { assets: nestAssetsManifest },
+	children: {
+		assets: nestAssetsManifest,
+		first: nestFirstManifest,
+		second: nestSecondManifest,
+	},
 });

@@ -13,6 +13,11 @@ export const NamespacePathFromString = Schema.String.pipe(
 	Schema.decodeTo(NamespacePath, SchemaTransformation.passthroughSupertype()),
 );
 
+export const sharedNamespaceSegment = "shared";
+
+export const sharedNamespacePath = (name: FileSafeName) =>
+	NamespacePath.make([sharedNamespaceSegment, name]);
+
 export const formatNamespacePath = (namespace: NamespacePath) =>
 	namespace.join("/");
 

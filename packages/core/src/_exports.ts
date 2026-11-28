@@ -6,6 +6,7 @@ export {
 	type WidestCustomRoutes,
 	type InferNamespace,
 	type ReplicantFieldManifest,
+	type WidestNamespaceManifest,
 	type WidestNamespaceManifests,
 	type RpcFieldManifest,
 	type TopicFieldManifest,

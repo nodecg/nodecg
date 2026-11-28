@@ -1,5 +1,6 @@
 import type {
 	InferNamespace,
+	WidestNamespaceManifest,
 	WidestNamespaceManifests,
 	WidestCustomRoutes,
 	EmptyNamespaceFields,
@@ -250,7 +251,7 @@ export interface ImplementedNamespace<
 }
 
 export interface WidenedImplementedNamespace {
-	readonly manifest: NamespaceManifest<string, EmptyNamespaceFields, string>;
+	readonly manifest: WidestNamespaceManifest;
 	readonly impl:
 		| {
 				readonly children?: Readonly<

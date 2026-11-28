@@ -270,6 +270,19 @@ match.replicant.label.subscribe((label) => {
   loadNamespace(show);
   ```
 
+- ✅ Data in a namespace can be shared across the instance with `shared: true` flag
+
+  ```ts
+  const time = defineNamespace("time", {
+    shared: true,
+    replicant: { now: { schema } },
+  });
+
+  // The time namespace is set up once and shared
+  const libraryA = defineNamespace("library-a", { children: { time } });
+  const libraryB = defineNamespace("library-b", { children: { clock: time } });
+  ```
+
 - ✅ Replicant in client-side is synchronized on reconnect
 
 - 🚧 Admin dashboard (view, clear, export, import, freeze)

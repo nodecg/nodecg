@@ -1216,6 +1216,47 @@ describe("children", () => {
 	);
 
 	test(
+		"loads a shared namespace once at its home",
+		Effect.gen(function* () {
+			transport.getReplicant.mockReturnValue(Effect.succeed("4"));
+			const time = defineNamespace("time", {
+				shared: true,
+				replicant: { count: { schema: Schema.FiniteFromString } },
+			});
+			const middle = defineNamespace("middle", { children: { clock: time } });
+			const root = defineNamespace("root", { children: { time, middle } });
+
+			const handle = yield* loadNamespaceEffect(root);
+
+			yield* handle.children.time.replicant.count.get();
+			expect(handle.children.middle.children.clock).toBe(handle.children.time);
+			expect(transport.getReplicant).toHaveBeenCalledExactlyOnceWith(
+				["shared", "time"],
+				"count",
+			);
+		}),
+	);
+
+	test(
+		"loads a shared root at its home",
+		Effect.gen(function* () {
+			transport.getReplicant.mockReturnValue(Effect.succeed("4"));
+			const time = defineNamespace("time", {
+				shared: true,
+				replicant: { count: { schema: Schema.FiniteFromString } },
+			});
+
+			const handle = yield* loadNamespaceEffect(time);
+
+			yield* handle.replicant.count.get();
+			expect(transport.getReplicant).toHaveBeenCalledExactlyOnceWith(
+				["shared", "time"],
+				"count",
+			);
+		}),
+	);
+
+	test(
 		"loads one manifest under two keys as two namespaces",
 		Effect.gen(function* () {
 			transport.getReplicant.mockImplementation((namespace) =>

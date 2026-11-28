@@ -1,5 +1,16 @@
-import type { RoleRegistry } from "@nodecg/core";
-import { type NamespacePath, Role, RoleName } from "@nodecg/internal";
+import type {
+	RoleReference,
+	WidestNamespaceManifest,
+	WidestNamespaceManifests,
+} from "@nodecg/core";
+import {
+	formatNamespacePath,
+	manifestRolesKey,
+	type NamespacePath,
+	Role,
+	RoleName,
+	sharedNamespacePath,
+} from "@nodecg/internal";
 import { Array, Context, HashMap, HashSet, Option } from "effect";
 
 type RoleLinkMap = HashMap.HashMap<Role, HashSet.HashSet<Role>>;
@@ -8,20 +19,47 @@ export class RoleLinks extends Context.Service<RoleLinks, RoleLinkMap>()(
 	"RoleLinks",
 ) {}
 
+const resolveLinkedNamespace = (
+	namespace: NamespacePath,
+	manifest: WidestNamespaceManifest,
+	childPath: RoleReference["children"],
+) => {
+	let currentPath = namespace;
+	let currentManifest = manifest;
+	for (const key of childPath) {
+		const children: WidestNamespaceManifests = currentManifest.children;
+		const child = children[key];
+		if (typeof child === "undefined") {
+			throw new Error(
+				`Namespace "${formatNamespacePath(currentPath)}" has no child "${key}" for a role link`,
+			);
+		}
+		currentPath = child.shared
+			? sharedNamespacePath(child.namespace)
+			: Array.append(currentPath, key);
+		currentManifest = child;
+	}
+	return currentPath;
+};
+
 export const resolveRoleLinks = (
 	namespace: NamespacePath,
-	roles: RoleRegistry["roles"],
+	manifest: WidestNamespaceManifest,
 ): RoleLinkMap =>
 	HashMap.fromIterable(
 		Array.map(
-			Array.fromIterable(roles),
+			Array.fromIterable(manifest[manifestRolesKey].roles),
 			([name, { linkedRoles }]) =>
 				[
 					Role.make({ namespace, name }),
 					HashSet.fromIterable(
 						linkedRoles.map((link) =>
 							Role.make({
-								namespace: Array.appendAll(namespace, link.children),
+								namespace: resolveLinkedNamespace(
+									namespace,
+									manifest,
+									link.children,
+								),
 								name: RoleName.make(link.name),
 							}),
 						),

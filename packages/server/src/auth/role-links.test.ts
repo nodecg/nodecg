@@ -1,5 +1,5 @@
 import { defineNamespace } from "@nodecg/core";
-import { manifestRolesKey, Role, RoleName } from "@nodecg/internal";
+import { Role, RoleName } from "@nodecg/internal";
 import { Equal, HashMap, HashSet, Option } from "effect";
 import { assert, describe, test } from "vitest";
 
@@ -54,7 +54,7 @@ describe("resolveRoleLinks", () => {
 
 		assert(
 			Equal.equals(
-				resolveRoleLinks(["root", "show"], show[manifestRolesKey].roles),
+				resolveRoleLinks(["root", "show"], show),
 				HashMap.make([
 					Role.make({
 						namespace: ["root", "show"],
@@ -75,6 +75,51 @@ describe("resolveRoleLinks", () => {
 		);
 	});
 
+	test("places a role linked through a shared child under its home", () => {
+		const archive = defineNamespace("archive", {
+			roles: { archiver: { permission: [] } },
+		});
+		const media = defineNamespace("media", {
+			shared: true,
+			roles: { player: { permission: [] } },
+			children: { archive },
+		});
+		const show = defineNamespace("show", {
+			roles: {
+				operator: {
+					permission: [],
+					linkRoles: (children) => [
+						children.clips.children.archive.roles.archiver,
+						children.clips.roles.player,
+					],
+				},
+			},
+			children: { clips: media },
+		});
+
+		assert(
+			Equal.equals(
+				resolveRoleLinks(["root", "show"], show),
+				HashMap.make([
+					Role.make({
+						namespace: ["root", "show"],
+						name: RoleName.make("operator"),
+					}),
+					HashSet.make(
+						Role.make({
+							namespace: ["shared", "media", "archive"],
+							name: RoleName.make("archiver"),
+						}),
+						Role.make({
+							namespace: ["shared", "media"],
+							name: RoleName.make("player"),
+						}),
+					),
+				]),
+			),
+		);
+	});
+
 	test("keeps a role with no links", () => {
 		const show = defineNamespace("show", {
 			roles: { viewer: { permission: [] } },
@@ -82,7 +127,7 @@ describe("resolveRoleLinks", () => {
 
 		assert(
 			Equal.equals(
-				resolveRoleLinks(["root", "show"], show[manifestRolesKey].roles),
+				resolveRoleLinks(["root", "show"], show),
 				HashMap.make([
 					Role.make({
 						namespace: ["root", "show"],

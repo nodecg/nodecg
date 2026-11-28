@@ -6,12 +6,14 @@ import type {
 	RpcFieldManifest,
 	WidestCustomRoutes,
 	WidestNamespaceFields,
+	WidestNamespaceManifest,
 	WidestRpcField,
 } from "@nodecg/core";
 import {
 	customRoutePath,
 	formatField,
 	type NamespacePath,
+	sharedNamespacePath,
 	type Updater,
 } from "@nodecg/internal";
 import { diffSignedPatch } from "@nodecg/internal/occ";
@@ -589,11 +591,33 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 			Context.omit(Tracer.ParentSpan),
 		),
 	);
+	const sharedHandles = new WeakMap<WidestNamespaceManifest, unknown>();
+
+	const buildShared = <
+		TreeS extends WidestNamespaceFields,
+		TreeCustomRoutes extends WidestCustomRoutes,
+	>(
+		manifest: TreeManifest<TreeS, TreeCustomRoutes>,
+	) =>
+		Effect.gen(function* () {
+			const existing = sharedHandles.get(manifest);
+			if (typeof existing !== "undefined") {
+				// Set to the map right below
+				return existing as NamespaceHandles<TreeS, TreeCustomRoutes>;
+			}
+			const handles = yield* build(
+				manifest,
+				sharedNamespacePath(manifest.namespace),
+			);
+			sharedHandles.set(manifest, handles);
+			return handles;
+		});
+
 	const build = <
 		TreeS extends WidestNamespaceFields,
 		TreeCustomRoutes extends WidestCustomRoutes,
 	>(
-		node: TreeManifest<TreeS, TreeCustomRoutes>,
+		manifest: TreeManifest<TreeS, TreeCustomRoutes>,
 		namespace: NamespacePath,
 	): Effect.Effect<
 		NamespaceHandles<TreeS, TreeCustomRoutes>,
@@ -604,10 +628,12 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 			const children = yield* mapEffectValues<
 				TreeManifestLambda,
 				NamespaceHandlesLambda
-			>()((child, key) => build(child, Array.append(namespace, key)))<
-				TreeS["children"]
-			>(node.children);
-			const fields = yield* buildFields(node, namespace, baseUrl);
+			>()((child, key) =>
+				child.shared
+					? buildShared(child)
+					: build(child, Array.append(namespace, key)),
+			)<TreeS["children"]>(manifest.children);
+			const fields = yield* buildFields(manifest, namespace, baseUrl);
 			return {
 				built: {
 					...fields,
@@ -627,7 +653,12 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 			};
 		});
 
-	const root = yield* build(manifest, [manifest.namespace]);
+	const root = yield* build(
+		manifest,
+		manifest.shared
+			? sharedNamespacePath(manifest.namespace)
+			: [manifest.namespace],
+	);
 	const auth = yield* makeAuthClient(baseUrl);
 	return { root, auth };
 });

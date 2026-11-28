@@ -1,11 +1,6 @@
 import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace } from "@nodecg/core";
-import {
-	Authentication,
-	manifestRolesKey,
-	Role,
-	RoleName,
-} from "@nodecg/internal";
+import { Authentication, Role, RoleName } from "@nodecg/internal";
 import { Effect, HashMap, HashSet, Layer } from "effect";
 import { describe, expect } from "vitest";
 
@@ -54,9 +49,7 @@ const namespaces = Layer.succeed(
 const links = Layer.succeed(
 	RoleLinks,
 	normalizeRoleLinks(
-		tree.map(({ manifest, path }) =>
-			resolveRoleLinks(path, manifest[manifestRolesKey].roles),
-		),
+		tree.map(({ manifest, path }) => resolveRoleLinks(path, manifest)),
 	),
 );
 
