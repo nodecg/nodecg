@@ -43,8 +43,8 @@ const producer = Role.make({
 	namespace: ["show"],
 	name: RoleName.make("producer"),
 });
-const otherViewer = Role.make({
-	namespace: ["other"],
+const childViewer = Role.make({
+	namespace: ["show", "child"],
 	name: RoleName.make("viewer"),
 });
 
@@ -182,13 +182,13 @@ describe("revokeRoles", () => {
 			const alice = yield* createUser("alice");
 			yield* repository.grantRoles(
 				alice,
-				HashSet.make(viewer, producer, otherViewer),
+				HashSet.make(viewer, producer, childViewer),
 			);
 
 			yield* repository.revokeRoles(alice, HashSet.make(viewer, producer));
 
 			expect(yield* repository.listAll()).toMatchObject([
-				{ roles: [otherViewer] },
+				{ roles: [childViewer] },
 			]);
 		}),
 	);

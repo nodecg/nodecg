@@ -1,0 +1,32 @@
+{
+	"type": "diff",
+	"version": "9",
+	"dialect": "postgres",
+	"id": "441ce9ce-4f60-4e69-adc4-95384caca6f1",
+	"prevIds": ["988bdbd8-d2f6-453c-ae04-dc7751af9040"],
+	"footprints": [
+		{
+			"statementType": "alter_column",
+			"statementTarget": ["column", "public", "role_grants", "namespace"],
+			"writes": [
+				"s|colprop|public.role_grants.namespace.type",
+				"s|colprop|public.role_grants.namespace.default"
+			],
+			"reads": [
+				"n|tbl|public.role_grants",
+				"n|sch|public",
+				"n|col|public.role_grants.namespace"
+			],
+			"sqlHash": "9284802b58261f95"
+		}
+	],
+	"deltas": [
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"public\",\"role_grants\",\"namespace\"]",
+			"set": {
+				"type": "text"
+			}
+		}
+	]
+}

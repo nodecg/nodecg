@@ -1,16 +1,17 @@
-import type {
-	ApiKeyId,
-	AuthenticationId,
-	GlobalRoleName,
-	NamespacePath,
-	RoleName,
-	ServiceAccountId,
-	UserId,
-	UserSessionId,
+import {
+	type ApiKeyId,
+	type AuthenticationId,
+	type GlobalRoleName,
+	type NamespacePath,
+	NamespacePathFromString,
+	type RoleName,
+	type ServiceAccountId,
+	type UserId,
+	type UserSessionId,
 } from "@nodecg/internal";
 import {
 	bigint,
-	jsonb,
+	customType,
 	pgTable,
 	primaryKey,
 	text,
@@ -21,6 +22,12 @@ import { Schema } from "effect";
 
 export const AccountId = Schema.String.pipe(Schema.brand("AccountId"));
 export type AccountId = typeof AccountId.Type;
+
+const namespacePath = customType<{ data: NamespacePath; driverData: string }>({
+	dataType: () => "text",
+	toDriver: Schema.encodeSync(NamespacePathFromString),
+	fromDriver: Schema.decodeSync(NamespacePathFromString),
+});
 
 export const loginAttempts = pgTable("login_attempts", {
 	key: text("key").primaryKey(),
@@ -101,7 +108,7 @@ export const roleGrants = pgTable(
 			.$type<AccountId>()
 			.notNull()
 			.references(() => accounts.id, { onDelete: "cascade" }),
-		namespace: jsonb("namespace").$type<NamespacePath>().notNull(),
+		namespace: namespacePath("namespace").notNull(),
 		roleName: text("role_name").$type<RoleName>().notNull(),
 	},
 	(table) => [

@@ -1,14 +1,16 @@
-import type {
-	ApiKeyId,
-	AuthenticationId,
-	GlobalRoleName,
-	NamespacePath,
-	RoleName,
-	ServiceAccountId,
-	UserId,
-	UserSessionId,
+import {
+	type ApiKeyId,
+	type AuthenticationId,
+	type GlobalRoleName,
+	type NamespacePath,
+	NamespacePathFromString,
+	type RoleName,
+	type ServiceAccountId,
+	type UserId,
+	type UserSessionId,
 } from "@nodecg/internal";
 import {
+	customType,
 	integer,
 	primaryKey,
 	sqliteTable,
@@ -19,6 +21,12 @@ import { Schema } from "effect";
 
 export const AccountId = Schema.String.pipe(Schema.brand("AccountId"));
 export type AccountId = typeof AccountId.Type;
+
+const namespacePath = customType<{ data: NamespacePath; driverData: string }>({
+	dataType: () => "text",
+	toDriver: Schema.encodeSync(NamespacePathFromString),
+	fromDriver: Schema.decodeSync(NamespacePathFromString),
+});
 
 export const loginAttempts = sqliteTable("login_attempts", {
 	key: text("key").primaryKey(),
@@ -99,9 +107,7 @@ export const roleGrants = sqliteTable(
 			.$type<AccountId>()
 			.notNull()
 			.references(() => accounts.id, { onDelete: "cascade" }),
-		namespace: text("namespace", { mode: "json" })
-			.$type<NamespacePath>()
-			.notNull(),
+		namespace: namespacePath("namespace").notNull(),
 		roleName: text("role_name").$type<RoleName>().notNull(),
 	},
 	(table) => [
