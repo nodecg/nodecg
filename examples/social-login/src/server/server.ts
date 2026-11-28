@@ -90,7 +90,7 @@ if (providers.length === 0) {
 const showcase = implementNamespace(defineNamespace("social-login", {}), {
 	frontend: {
 		dir: [import.meta.resolve("../../dist")],
-		vite: { root: import.meta.resolve("../..") },
+		vite: import.meta.resolve("../.."),
 	},
 });
 

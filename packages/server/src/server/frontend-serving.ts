@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { formatNamespacePath, NamespacePathFromString } from "@nodecg/internal";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 
 import { NamespaceRegistryService } from "../namespace-registry.ts";
@@ -39,12 +39,15 @@ export const frontendRoutes = HttpRouter.use((router) =>
 			const spa = frontend.spa ?? false;
 			if (dev && typeof frontend.vite !== "undefined") {
 				const devServer = yield* buildViteServer({
-					root: coerceToPath(frontend.vite.root),
+					path: coerceToPath(frontend.vite),
 					prefix,
 					spa,
 				});
+				if (Option.isNone(devServer)) {
+					continue;
+				}
 				// Vite runs these middlewares under HTTP/2 too, but types them for node:http only.
-				const middlewares = devServer.middlewares as NodeMiddleware;
+				const middlewares = devServer.value.middlewares as NodeMiddleware;
 				yield* router
 					.prefixed(prefix)
 					.add("*", "/*", nodeMiddlewareToHttpApp(middlewares));

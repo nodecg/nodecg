@@ -3,9 +3,16 @@ import { createServer, type Server } from "node:http";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { testLayer } from "@nodecg-private/test-utils";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import {
+	ByteSize,
+	ConfigProvider,
+	Effect,
+	FileSystem,
+	Layer,
+	Option,
+} from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { describe, expect } from "vitest";
+import { assert, describe, expect } from "vitest";
 
 import { UrlPath } from "./url-path.ts";
 import { buildViteServer } from "./vite-dev-server.ts";
@@ -21,24 +28,29 @@ const test = testLayer(
 	),
 );
 
-const startDevServer = Effect.gen(function* () {
+const writeFrontend = Effect.gen(function* () {
 	const fs = yield* FileSystem.FileSystem;
-	// Vite rejects "~"" short name paths on Windows
+	// Vite rejects "~" short name paths on Windows
 	const root = realpathSync.native(yield* fs.makeTempDirectoryScoped());
 	yield* fs.writeFileString(
 		`${root}/index.html`,
 		"<html><head><title>t</title></head><body>dev</body></html>",
 	);
 	yield* fs.writeFileString(`${root}/app.js`, "console.log(1);");
+	return root;
+});
+
+const startDevServer = Effect.fnUntraced(function* (path: string) {
 	const devServer = yield* buildViteServer({
-		root,
+		path,
 		prefix: "/frontend/namespaces/ns",
 		spa: false,
 	});
+	assert(Option.isSome(devServer));
 	const server = yield* Effect.acquireRelease(
 		Effect.callback<Server>((resume) => {
 			const server = createServer((req, res) => {
-				devServer.middlewares(req, res, () => {
+				devServer.value.middlewares(req, res, () => {
 					res.statusCode = 404;
 					res.end();
 				});
@@ -72,7 +84,8 @@ describe("buildViteServer", () => {
 	test(
 		"serves the index under the configured base",
 		Effect.gen(function* () {
-			const origin = yield* startDevServer;
+			const root = yield* writeFrontend;
+			const origin = yield* startDevServer(root);
 			const response = yield* request(origin, "/sub/frontend/namespaces/ns/");
 			expect(response.status).toBe(200);
 			expect(response.body).toContain("dev");
@@ -82,12 +95,81 @@ describe("buildViteServer", () => {
 	test(
 		"serves an asset under the configured base",
 		Effect.gen(function* () {
-			const origin = yield* startDevServer;
+			const root = yield* writeFrontend;
+			const origin = yield* startDevServer(root);
 			const response = yield* request(
 				origin,
 				"/sub/frontend/namespaces/ns/app.js",
 			);
 			expect(response.status).toBe(200);
+		}),
+	);
+
+	test(
+		"loads a config file",
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* writeFrontend;
+			yield* fs.makeDirectory(`${root}/config`);
+			const configFile = `${root}/config/custom.config.mjs`;
+			yield* fs.writeFileString(
+				configFile,
+				`export default { root: ${JSON.stringify(root)} };`,
+			);
+			const origin = yield* startDevServer(configFile);
+			const response = yield* request(origin, "/sub/frontend/namespaces/ns/");
+			expect(response.status).toBe(200);
+			expect(response.body).toContain("dev");
+		}),
+	);
+
+	test(
+		"fails when the path does not exist",
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const dir = yield* fs.makeTempDirectoryScoped();
+			const error = yield* buildViteServer({
+				path: `${dir}/missing`,
+				prefix: "/frontend/namespaces/ns",
+				spa: false,
+			}).pipe(Effect.flip);
+			expect(error).toMatchObject({
+				_tag: "PlatformError",
+				reason: { _tag: "NotFound", method: "stat" },
+			});
+		}),
+	);
+
+	test(
+		"builds nothing for a path that is neither a file nor a directory",
+		Effect.gen(function* () {
+			const fifo: FileSystem.File.Info = {
+				type: "FIFO",
+				mtime: Option.none(),
+				atime: Option.none(),
+				birthtime: Option.none(),
+				dev: 0n,
+				ino: Option.none(),
+				mode: 0,
+				nlink: Option.none(),
+				uid: Option.none(),
+				gid: Option.none(),
+				rdev: Option.none(),
+				size: ByteSize.bytes(0),
+				blksize: Option.none(),
+				blocks: Option.none(),
+			};
+			const devServer = yield* buildViteServer({
+				path: "/fifo",
+				prefix: "/frontend/namespaces/ns",
+				spa: false,
+			}).pipe(
+				Effect.provideService(
+					FileSystem.FileSystem,
+					FileSystem.makeNoop({ stat: () => Effect.succeed(fifo) }),
+				),
+			);
+			expect(devServer).toEqual(Option.none());
 		}),
 	);
 });

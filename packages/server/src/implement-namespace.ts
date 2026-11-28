@@ -14,7 +14,7 @@ import type { Promisable } from "type-fest";
 export type FrontendConfig = {
 	readonly dir: ReadonlyArray<string | URL>;
 	readonly spa?: boolean;
-	readonly vite?: { readonly root: string | URL };
+	readonly vite?: string | URL;
 };
 
 export type SeedReplicant<out Replicant extends Record<string, unknown>> = {

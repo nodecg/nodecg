@@ -18,7 +18,7 @@ const showNamespace = implementNamespace(showManifest, {
 	},
 	frontend: {
 		dir: [import.meta.resolve("../../dist")],
-		vite: { root: import.meta.resolve("../..") },
+		vite: import.meta.resolve("../.."),
 	},
 });
 

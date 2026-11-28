@@ -36,7 +36,7 @@ const implementedRoot = implementNamespace(rootManifest, {
 	},
 	frontend: {
 		dir: [import.meta.resolve("../../dist")],
-		vite: { root: import.meta.resolve("../..") },
+		vite: import.meta.resolve("../.."),
 	},
 	children: { counter, settings },
 });
