@@ -13,7 +13,7 @@ afterEach(() => {
 
 const test = testLayer(
 	Layer.merge(
-		httpFieldTransport(),
+		httpFieldTransport("http://example.com"),
 		Layer.succeed(FetchHttpClient.Fetch, fetch),
 	),
 );
@@ -44,8 +44,8 @@ describe("get", () => {
 			expect(value).toBe(42);
 			const request = getLastRequest();
 			expect(request.method).toBe("GET");
-			expect(request.url).toContain(
-				"/api/internal/namespaces/root.show/replicant/count",
+			expect(request.url).toBe(
+				"http://example.com/api/internal/namespaces/root.show/replicant/count",
 			);
 		}),
 	);
@@ -92,8 +92,8 @@ describe("update", () => {
 
 			const request = getLastRequest();
 			expect(request.method).toBe("PUT");
-			expect(request.url).toContain(
-				"/api/internal/namespaces/root.show/replicant/count",
+			expect(request.url).toBe(
+				"http://example.com/api/internal/namespaces/root.show/replicant/count",
 			);
 			const body = yield* Effect.promise(() => request.text());
 			expect(JSON.parse(body)).toEqual([{ op: "replace", path: "", value: 7 }]);
@@ -158,8 +158,8 @@ describe("publishTopic", () => {
 
 			const request = getLastRequest();
 			expect(request.method).toBe("POST");
-			expect(request.url).toContain(
-				"/api/internal/namespaces/root.show/topic/chat",
+			expect(request.url).toBe(
+				"http://example.com/api/internal/namespaces/root.show/topic/chat",
 			);
 			const body = yield* Effect.promise(() => request.text());
 			expect(JSON.parse(body)).toBe(7);
@@ -193,8 +193,8 @@ describe("callRpc", () => {
 			expect(response).toBe(84);
 			const request = getLastRequest();
 			expect(request.method).toBe("POST");
-			expect(request.url).toContain(
-				"/api/internal/namespaces/root.show/rpc/echo",
+			expect(request.url).toBe(
+				"http://example.com/api/internal/namespaces/root.show/rpc/echo",
 			);
 			const body = yield* Effect.promise(() => request.text());
 			expect(JSON.parse(body)).toBe(42);
@@ -234,11 +234,8 @@ describe("base URL", () => {
 		}).pipe(Effect.provide(httpFieldTransport(baseUrl)));
 
 	test(
-		"builds request URL correctly for various base URLs",
+		"prefixes requests with the base URL",
 		Effect.gen(function* () {
-			expect(yield* requestUrl()).toBe(
-				`${new URL(import.meta.url).origin}/api/internal/namespaces/root/replicant/count`,
-			);
 			expect(yield* requestUrl("https://host")).toBe(
 				"https://host/api/internal/namespaces/root/replicant/count",
 			);
@@ -253,4 +250,15 @@ describe("base URL", () => {
 			);
 		}),
 	);
+
+	describe.runIf("window" in globalThis)("in a browser", () => {
+		test(
+			"resolves against the page origin when no base is given",
+			Effect.gen(function* () {
+				expect(yield* requestUrl()).toBe(
+					`${window.location.origin}/api/internal/namespaces/root/replicant/count`,
+				);
+			}),
+		);
+	});
 });

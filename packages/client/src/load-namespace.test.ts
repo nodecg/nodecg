@@ -59,6 +59,7 @@ const test = testLayer(
 		Layer.succeed(FieldTransportService, transport),
 		Layer.succeed(MessageChannelService, channel),
 		FetchHttpClient.layer,
+		Layer.succeed(FetchHttpClient.Fetch, vi.fn<typeof globalThis.fetch>()),
 	),
 );
 

@@ -3,7 +3,12 @@ import { defineConfig } from "vitest/config";
 
 import { projects as e2eProjects } from "./packages/e2e/vitest-projects.ts";
 
-const NODE_TESTS = ["packages/internal", "packages/core", "packages/server"];
+const NODE_TESTS = [
+	"packages/internal",
+	"packages/core",
+	"packages/client",
+	"packages/server",
+];
 const BROWSER_TESTS = [
 	"packages/internal",
 	"packages/core",

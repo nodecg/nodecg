@@ -69,7 +69,7 @@ describe("providers", () => {
 					},
 				]),
 			);
-			const client = yield* makeAuthClient();
+			const client = yield* makeAuthClient("http://example.com");
 
 			const providers = yield* client.providers();
 
@@ -83,7 +83,9 @@ describe("providers", () => {
 			]);
 			const request = getLastRequest();
 			expect(request.method).toBe("GET");
-			expect(request.url).toContain("/api/internal/authentication/providers");
+			expect(request.url).toBe(
+				"http://example.com/api/internal/authentication/providers",
+			);
 		}),
 	);
 
@@ -91,7 +93,7 @@ describe("providers", () => {
 		"fails with AuthRequestFailed when the server errors",
 		Effect.gen(function* () {
 			fetch.mockResolvedValue(new Response(null, { status: 500 }));
-			const client = yield* makeAuthClient();
+			const client = yield* makeAuthClient("http://example.com");
 
 			const error = yield* client.providers().pipe(Effect.flip);
 
@@ -107,7 +109,7 @@ describe("providers", () => {
 					{ name: "dev", url: "/api/internal/authentication/login/dev" },
 				]),
 			);
-			const client = yield* makeAuthClient();
+			const client = yield* makeAuthClient("http://example.com");
 
 			const error = yield* client.providers().pipe(Effect.flip);
 
@@ -121,7 +123,7 @@ describe("me", () => {
 		"issues a GET to /me and returns the decoded payload",
 		Effect.gen(function* () {
 			fetch.mockResolvedValue(jsonResponse(mePayload));
-			const client = yield* makeAuthClient();
+			const client = yield* makeAuthClient("http://example.com");
 
 			const payload = yield* client.me();
 
@@ -131,7 +133,7 @@ describe("me", () => {
 			]);
 			const request = getLastRequest();
 			expect(request.method).toBe("GET");
-			expect(request.url).toContain("/api/internal/me");
+			expect(request.url).toBe("http://example.com/api/internal/me");
 		}),
 	);
 });
@@ -141,13 +143,15 @@ describe("logout", () => {
 		"issues a POST to the logout endpoint",
 		Effect.gen(function* () {
 			fetch.mockResolvedValue(new Response(null, { status: 204 }));
-			const client = yield* makeAuthClient();
+			const client = yield* makeAuthClient("http://example.com");
 
 			yield* client.logout();
 
 			const request = getLastRequest();
 			expect(request.method).toBe("POST");
-			expect(request.url).toContain("/api/internal/authentication/logout");
+			expect(request.url).toBe(
+				"http://example.com/api/internal/authentication/logout",
+			);
 		}),
 	);
 });
@@ -161,11 +165,8 @@ describe("base URL", () => {
 	});
 
 	testFetch(
-		"prefixes requests with the base URL, with or without a trailing slash",
+		"prefixes requests with the base URL",
 		Effect.gen(function* () {
-			expect(yield* requestUrl()).toBe(
-				`${new URL(import.meta.url).origin}/api/internal/authentication/providers`,
-			);
 			expect(yield* requestUrl("https://host")).toBe(
 				"https://host/api/internal/authentication/providers",
 			);
@@ -180,4 +181,15 @@ describe("base URL", () => {
 			);
 		}),
 	);
+
+	describe.runIf("window" in globalThis)("in a browser", () => {
+		testFetch(
+			"resolves against the page origin when no base is given",
+			Effect.gen(function* () {
+				expect(yield* requestUrl()).toBe(
+					`${window.location.origin}/api/internal/authentication/providers`,
+				);
+			}),
+		);
+	});
 });
