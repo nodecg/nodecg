@@ -82,8 +82,12 @@ const standardSchemaValidator =
 		}
 		const result = validation.success;
 		if (result instanceof Promise) {
+			// Handle the rejection so a throwing check can't end the process
+			result.catch(() => undefined);
 			return Result.fail(
-				SchemaIssues.make({ issues: ["The schema validated asynchronously"] }),
+				SchemaIssues.make({
+					issues: ["The schema did not validate synchronously"],
+				}),
 			);
 		}
 		if (result.issues) {

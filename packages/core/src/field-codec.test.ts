@@ -109,7 +109,7 @@ describe("makeCodec", () => {
 
 			assert(Result.isFailure(decoded));
 			expect(decoded.failure.cause.message).toBe(
-				"The schema validated asynchronously",
+				"The schema did not validate synchronously",
 			);
 		});
 
@@ -121,7 +121,26 @@ describe("makeCodec", () => {
 
 			assert(Result.isFailure(encoded));
 			expect(encoded.failure.cause.message).toBe(
-				"The schema validated asynchronously",
+				"The schema did not validate synchronously",
+			);
+		});
+
+		test("fails when a check throws", () => {
+			const schema = z.string().refine(() => {
+				throw new Error("boom");
+			});
+			const codec = makeCodec("label", schema);
+
+			const encoded = codec.encode("a");
+			const decoded = codec.decode("a");
+
+			assert(Result.isFailure(encoded));
+			expect(encoded.failure.cause.message).toBe(
+				"The schema did not validate synchronously",
+			);
+			assert(Result.isFailure(decoded));
+			expect(decoded.failure.cause.message).toBe(
+				"The schema did not validate synchronously",
 			);
 		});
 
