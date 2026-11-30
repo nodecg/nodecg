@@ -7,11 +7,15 @@ import {
 	isFileSafeName,
 	isUndeclarableRole,
 	manifestRolesKey,
+	type NestedCaseClashingKeys,
+	type NestedUnsafeNameKeys,
+	PageGroup,
 	PRINCIPAL,
 	RoleName,
 	UndeniablePrincipalNameSchema,
 	type Principal,
 	type UndeclarableRoleName,
+	type UnknownPageGroupKeys,
 	sharedNamespaceSegment,
 	type UnsafeNameKeys,
 	type ValidateFileSafeName,
@@ -25,6 +29,7 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { Array, type HKT, Option, pipe, Record, Schema, String } from "effect";
 import { HttpMethod } from "effect/http";
 
+import type { PageOptions, WidestPages } from "./define-pages.ts";
 import { makeCodec, type FieldCodec } from "./field-codec.ts";
 import {
 	RoleReference,
@@ -119,6 +124,7 @@ export interface NamespaceManifest<
 	S extends WidestNamespaceFields,
 	RoleNames extends string,
 	CustomRoutes extends WidestCustomRoutes = WidestCustomRoutes,
+	Pages extends WidestPages = WidestPages,
 > {
 	readonly namespace: Namespace;
 	readonly shared: boolean;
@@ -144,6 +150,13 @@ export interface NamespaceManifest<
 		>;
 	};
 	readonly customRoute: NestedValues<CustomRoutes, CustomRouteManifest>;
+	readonly page:
+		| {
+				readonly [G in keyof Pages]: {
+					readonly [Name in keyof NonNullable<Pages[G]> & string]: PageOptions;
+				};
+		  }
+		| undefined;
 	readonly children: S["children"];
 
 	readonly [manifestRolesKey]: RoleRegistry;
@@ -173,9 +186,14 @@ export type InferNamespace<Manifest> =
 		string,
 		infer Fields,
 		string,
-		infer CustomRoutes
+		infer CustomRoutes,
+		infer Pages
 	>
-		? { readonly fields: Fields; readonly customRoutes: CustomRoutes }
+		? {
+				readonly fields: Fields;
+				readonly customRoutes: CustomRoutes;
+				readonly pages: Pages;
+			}
 		: never;
 
 type FieldDecoded<S> = S extends Schema.Top
@@ -381,6 +399,15 @@ class NameCaseClash extends Schema.TaggedError<NameCaseClash>()(
 	override readonly message = `"${this.key}" in "${this.namespace}" differs from "${this.clash}" only in case`;
 }
 
+class UnknownPageGroup extends Schema.TaggedError<UnknownPageGroup>()(
+	"UnknownPageGroup",
+	{ namespace: Schema.String, group: Schema.String },
+) {
+	override readonly message = `"${this.group}" in "${this.namespace}" is not a page group`;
+}
+
+const isPageGroup = Schema.is(PageGroup);
+
 const findInvalidName = (
 	namespace: string,
 	record: Readonly<Record<string, unknown>> | undefined,
@@ -551,6 +578,7 @@ export function defineNamespace<
 	> = {},
 	const DeclaredRoleName extends string = never,
 	Children extends WidestNamespaceManifests = {},
+	Page extends WidestPages = {},
 >(
 	namespace: ValidateNamespaceName<Namespace>,
 	defineOption: {
@@ -571,6 +599,10 @@ export function defineNamespace<
 		customRoute?: CustomRoute &
 			UnsafeNameKeys<CustomRoute> &
 			CaseClashingKeys<CustomRoute>;
+		page?: Page &
+			UnknownPageGroupKeys<Page> &
+			NestedUnsafeNameKeys<Page> &
+			NestedCaseClashingKeys<Page>;
 		children?: Children & UnsafeNameKeys<Children> & CaseClashingKeys<Children>;
 	},
 ): NamespaceManifest<
@@ -588,7 +620,8 @@ export function defineNamespace<
 		children: Children;
 	},
 	DeclaredRoleName,
-	CustomRoute
+	CustomRoute,
+	Page
 > {
 	if (!isFileSafeName(namespace)) {
 		throw new Error(
@@ -609,6 +642,18 @@ export function defineNamespace<
 	);
 	if (Option.isSome(invalidCustomRoute)) {
 		throw invalidCustomRoute.value;
+	}
+	const unknownGroup = Object.keys(defineOption.page ?? {}).find(
+		(group) => !isPageGroup(group),
+	);
+	if (typeof unknownGroup !== "undefined") {
+		throw UnknownPageGroup.make({ namespace, group: unknownGroup });
+	}
+	for (const group of PageGroup.literals) {
+		const invalidPage = findInvalidName(namespace, defineOption.page?.[group]);
+		if (Option.isSome(invalidPage)) {
+			throw invalidPage.value;
+		}
 	}
 	const invalidChild = findInvalidName(namespace, defineOption.children);
 	if (Option.isSome(invalidChild)) {
@@ -693,6 +738,7 @@ export function defineNamespace<
 		topic,
 		rpc,
 		customRoute,
+		page: defineOption.page,
 		children,
 		[manifestRolesKey]: registry,
 	};

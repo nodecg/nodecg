@@ -63,6 +63,14 @@ export type CaseClashingKeys<T> = {
 		: never]: CaseClashRule;
 };
 
+export type NestedUnsafeNameKeys<T extends object> = {
+	readonly [K in keyof T]: UnsafeNameKeys<NonNullable<T[K]>>;
+};
+
+export type NestedCaseClashingKeys<T extends object> = {
+	readonly [K in keyof T]: CaseClashingKeys<NonNullable<T[K]>>;
+};
+
 const isFileSafeNameSchema = Schema.is(FileSafeName);
 
 // Return a plain boolean so a refused name keeps its type in the caller's error message.

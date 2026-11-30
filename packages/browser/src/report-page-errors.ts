@@ -3,6 +3,7 @@ import type { LoadedRoot } from "@nodecg/client";
 export const reportPageErrors = (
 	root: LoadedRoot<
 		{ replicant: {}; computed: {}; topic: {}; rpc: {}; children: {} },
+		{},
 		{}
 	>,
 ) => {

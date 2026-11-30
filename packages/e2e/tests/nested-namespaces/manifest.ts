@@ -1,4 +1,4 @@
-import { defineNamespace } from "@nodecg/core";
+import { defineNamespace, definePages } from "@nodecg/core";
 import { Schema } from "effect";
 
 export const nestAssetsManifest = defineNamespace("e2e-nest-assets", {
@@ -19,6 +19,7 @@ export const nestAssetsManifest = defineNamespace("e2e-nest-assets", {
 
 export const nestTimeManifest = defineNamespace("e2e-nest-time", {
 	shared: true,
+	page: definePages({ dashboard: { time: {}, absent: {} } }),
 	replicant: {
 		value: {
 			schema: Schema.Finite,

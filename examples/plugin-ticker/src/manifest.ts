@@ -1,9 +1,10 @@
-import { defineNamespace } from "@nodecg/core";
+import { defineNamespace, definePages } from "@nodecg/core";
 import { Schema } from "effect";
 
 const everyoneWrite = { write: { everyone: "allow" } } as const;
 
 export const tickerManifest = defineNamespace("ticker", {
+	page: definePages({ dashboard: { ticker: {} } }),
 	replicant: {
 		messages: {
 			schema: Schema.Array(

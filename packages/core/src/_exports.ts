@@ -18,6 +18,11 @@ export {
 	type WidestRpcFields,
 } from "./define-namespace.ts";
 export {
+	definePages,
+	type PageOptions,
+	type WidestPages,
+} from "./define-pages.ts";
+export {
 	FieldDecodeError,
 	FieldEncodeError,
 	type FieldCodec,

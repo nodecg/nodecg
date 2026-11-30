@@ -13,6 +13,7 @@ import {
 	findCaseClash,
 	formatNamespacePath,
 	NamespacePath,
+	PageGroup,
 	sharedNamespacePath,
 } from "@nodecg/internal";
 import {
@@ -117,6 +118,13 @@ export class UnimplementedChild extends Schema.TaggedError<UnimplementedChild>()
 	{ namespace: Schema.String, child: Schema.String },
 ) {
 	override readonly message = `Child "${this.child}" of namespace "${this.namespace}" is not implemented with its declared manifest`;
+}
+
+export class MissingFrontend extends Schema.TaggedError<MissingFrontend>()(
+	"MissingFrontend",
+	{ namespace: Schema.String },
+) {
+	override readonly message = `Namespace "${this.namespace}" declares pages but has no frontend`;
 }
 
 export class DuplicateSharedNamespace extends Schema.TaggedError<DuplicateSharedNamespace>()(
@@ -274,6 +282,17 @@ export const loadNamespaceEffect = Effect.fn(
 		walk(root);
 
 		yield* Effect.forEach(namespaces, checkChildren, { discard: true });
+
+		for (const { manifest, impl } of namespaces) {
+			if (
+				typeof impl?.frontend === "undefined" &&
+				PageGroup.literals.some(
+					(group) => Object.keys(manifest.page?.[group] ?? {}).length > 0,
+				)
+			) {
+				return yield* MissingFrontend.make({ namespace: manifest.namespace });
+			}
+		}
 
 		const sharedImplementations = new Map<
 			string,

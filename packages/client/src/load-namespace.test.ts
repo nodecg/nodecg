@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { testLayer } from "@nodecg-private/test-utils";
-import { defineNamespace } from "@nodecg/core";
+import { defineNamespace, definePages } from "@nodecg/core";
 import {
 	FieldValueMessage,
 	ReplicantSnapshotMessage,
@@ -1183,6 +1183,46 @@ describe("customRoute", () => {
 
 			// @ts-expect-error missing is not a declared route
 			expect(loaded.customRoute.missing).toBeUndefined();
+		}),
+	);
+});
+
+describe("page", () => {
+	const child = defineNamespace("child", {
+		page: definePages({ dashboard: { panel: {} } }),
+	});
+	const root = defineNamespace("root", {
+		page: definePages({ graphics: { overlay: {} } }),
+		children: { child },
+	});
+
+	test(
+		"url points at the page file",
+		Effect.gen(function* () {
+			const handle = yield* loadNamespaceEffect(root);
+
+			expect(handle.page.graphics.overlay.url).toBe(
+				"/frontend/namespaces/root/graphics/overlay.html",
+			);
+			expect(handle.children.child.page.dashboard.panel.url).toBe(
+				"/frontend/namespaces/root.child/dashboard/panel.html",
+			);
+		}),
+	);
+
+	test(
+		"url appends to a base URL with a path",
+		Effect.gen(function* () {
+			const handle = yield* loadNamespaceEffect(root, {
+				baseUrl: "https://example.com/foo/",
+			});
+
+			expect(handle.page.graphics.overlay.url).toBe(
+				"https://example.com/foo/frontend/namespaces/root/graphics/overlay.html",
+			);
+			expect(handle.children.child.page.dashboard.panel.url).toBe(
+				"https://example.com/foo/frontend/namespaces/root.child/dashboard/panel.html",
+			);
 		}),
 	);
 });

@@ -1,4 +1,4 @@
-import { defineNamespace } from "@nodecg/core";
+import { defineNamespace, definePages } from "@nodecg/core";
 import { Schema } from "effect";
 import { describe, expect, expectTypeOf, test } from "vitest";
 
@@ -34,6 +34,17 @@ describe("implementNamespace", () => {
 		implementNamespace(manifest, { implementCustomRoute: {} });
 		// @ts-expect-error webhook has no post handler
 		implementNamespace(manifest, { implementCustomRoute: { webhook: {} } });
+	});
+
+	test("requires a frontend for a namespace with pages", () => {
+		const manifest = defineNamespace("ns", {
+			page: definePages({ dashboard: { panel: {} } }),
+		});
+		implementNamespace(manifest, { frontend: { dir: ["./dist/"] } });
+		// @ts-expect-error frontend is required
+		implementNamespace(manifest, {});
+		// @ts-expect-error frontend is required
+		implementNamespace(manifest);
 	});
 
 	test("takes no impl when there is nothing to implement", () => {

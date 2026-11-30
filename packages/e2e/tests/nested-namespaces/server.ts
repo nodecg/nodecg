@@ -12,6 +12,7 @@ import {
 
 const time = implementNamespace(nestTimeManifest, {
 	seedReplicant: { value: () => 0 },
+	frontend: { dir: [import.meta.resolve("./frontend")] },
 });
 
 const nest = implementNamespace(nestManifest, {

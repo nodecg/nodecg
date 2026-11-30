@@ -6,8 +6,14 @@ import type {
 	EmptyNamespaceFields,
 	WidestNamespaceFields,
 	NamespaceManifest,
+	WidestPages,
 } from "@nodecg/core";
-import type { Identity, NamespacePath, Updater } from "@nodecg/internal";
+import type {
+	Identity,
+	NamespacePath,
+	PageGroup,
+	Updater,
+} from "@nodecg/internal";
 import type { Schema } from "effect";
 import type { Promisable } from "type-fest";
 
@@ -254,6 +260,7 @@ export interface WidenedImplementedNamespace {
 	readonly manifest: WidestNamespaceManifest;
 	readonly impl:
 		| {
+				readonly frontend?: FrontendConfig;
 				readonly children?: Readonly<
 					Record<string, WidenedImplementedNamespace>
 				>;
@@ -261,17 +268,23 @@ export interface WidenedImplementedNamespace {
 		| undefined;
 }
 
+type PageNames<Pages extends WidestPages> = {
+	readonly [G in PageGroup]: keyof NonNullable<Pages[G]>;
+}[PageGroup];
+
 export function implementNamespace<
 	S extends WidestNamespaceFields = EmptyNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes = {},
+	Pages extends WidestPages = {},
 >(
-	manifest: NamespaceManifest<string, S, string, CustomRoutes>,
+	manifest: NamespaceManifest<string, S, string, CustomRoutes, Pages>,
 	...rest: [
 		| keyof S["replicant"]
 		| keyof S["computed"]
 		| keyof S["rpc"]
 		| keyof CustomRoutes
-		| keyof S["children"],
+		| keyof S["children"]
+		| PageNames<Pages>,
 	] extends [never]
 		? [
 				options?: {
@@ -290,8 +303,8 @@ export function implementNamespace<
 						"implementCustomRoute",
 						keyof CustomRoutes,
 						ImplementCustomRoute<S, CustomRoutes>
-					> & {
-						readonly frontend?: FrontendConfig;
+					> &
+					RequiredIfAnyKey<"frontend", PageNames<Pages>, FrontendConfig> & {
 						readonly onLoad?: OnLoad<S>;
 					},
 			]

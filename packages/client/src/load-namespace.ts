@@ -3,16 +3,21 @@ import type {
 	InferNamespace,
 	NamespaceManifest,
 	FieldCodec,
+	PageOptions,
 	RpcFieldManifest,
 	WidestCustomRoutes,
 	WidestNamespaceFields,
 	WidestNamespaceManifest,
+	WidestPages,
 	WidestRpcField,
 } from "@nodecg/core";
 import {
 	customRoutePath,
+	type FileSafeName,
 	formatField,
 	type NamespacePath,
+	type PageGroup,
+	pagePath,
 	sharedNamespacePath,
 	type Updater,
 } from "@nodecg/internal";
@@ -373,25 +378,50 @@ export type RpcField<Request, Response> = ApplyLambdaToObject<
 	}
 >;
 
-const implementCustomRoute = Effect.fn("implementCustomRoute")(function* (
+const prependBaseUrl = Effect.fnUntraced(function* (
+	base: Option.Option<URL>,
+	path: string,
+) {
+	const urlPath = yield* Path.Path;
+	return Option.match(base, {
+		onNone: () => path,
+		onSome: (url) =>
+			Url.setPathname(url, urlPath.join(url.pathname, path)).href,
+	});
+});
+
+const implementCustomRoute = Effect.fnUntraced(function* (
 	base: Option.Option<URL>,
 	namespace: NamespacePath,
 	name: string,
 ) {
-	const urlPath = yield* Path.Path;
 	const routePath = yield* customRoutePath(namespace, name);
-	const routeUrl = Option.match(base, {
-		onNone: () => routePath,
-		onSome: (url) =>
-			Url.setPathname(url, urlPath.join(url.pathname, routePath)).href,
-	});
-
-	return { url: routeUrl };
+	return { url: yield* prependBaseUrl(base, routePath) };
 });
 
 export type CustomRoute = Effect.Success<
 	ReturnType<typeof implementCustomRoute>
 >;
+
+const implementPage = Effect.fnUntraced(function* (
+	base: Option.Option<URL>,
+	namespace: NamespacePath,
+	group: PageGroup,
+	name: FileSafeName,
+) {
+	const path = yield* pagePath(namespace, group, name);
+	return { url: yield* prependBaseUrl(base, path) };
+});
+
+export type Page = Effect.Success<ReturnType<typeof implementPage>>;
+
+interface PageOptionsLambda extends HKT.TypeLambda {
+	readonly type: PageOptions;
+}
+
+interface PageLambda extends HKT.TypeLambda {
+	readonly type: Page;
+}
 
 interface CustomRouteManifestLambda extends HKT.TypeLambda {
 	readonly type: {
@@ -465,8 +495,9 @@ class ReportedError extends Schema.TaggedError<ReportedError>()(
 const buildFields = <
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
+	Pages extends WidestPages,
 >(
-	manifest: NamespaceManifest<string, S, string, CustomRoutes>,
+	manifest: NamespaceManifest<string, S, string, CustomRoutes, Pages>,
 	namespace: NamespacePath,
 	baseUrl: string | undefined,
 ) =>
@@ -506,6 +537,14 @@ const buildFields = <
 				>()((_, name) => implementCustomRoute(base, namespace, name))(
 					manifest.customRoute,
 				);
+				const page = {
+					dashboard: yield* mapEffectValues<PageOptionsLambda, PageLambda>()(
+						(_, name) => implementPage(base, namespace, "dashboard", name),
+					)(manifest.page?.dashboard),
+					graphics: yield* mapEffectValues<PageOptionsLambda, PageLambda>()(
+						(_, name) => implementPage(base, namespace, "graphics", name),
+					)(manifest.page?.graphics),
+				} satisfies Record<PageGroup, unknown>;
 				return {
 					namespace: manifest.namespace,
 					replicant,
@@ -513,6 +552,7 @@ const buildFields = <
 					topic,
 					rpc,
 					customRoute,
+					page,
 				};
 			}).pipe(Effect.provide(context)),
 		),
@@ -521,7 +561,8 @@ const buildFields = <
 type TreeManifest<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
-> = NamespaceManifest<string, S, string, CustomRoutes> & {
+	Pages extends WidestPages,
+> = NamespaceManifest<string, S, string, CustomRoutes, Pages> & {
 	readonly children: ApplyLambdaToObjectValues<
 		TreeManifestLambda,
 		S["children"]
@@ -531,19 +572,22 @@ type TreeManifest<
 interface TreeManifestLambda extends HKT.TypeLambda {
 	readonly type: TreeManifest<
 		InferNamespace<this["Target"]>["fields"],
-		InferNamespace<this["Target"]>["customRoutes"]
+		InferNamespace<this["Target"]>["customRoutes"],
+		InferNamespace<this["Target"]>["pages"]
 	>;
 }
 
 type BuiltFields<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
-> = Effect.Success<ReturnType<typeof buildFields<S, CustomRoutes>>>;
+	Pages extends WidestPages,
+> = Effect.Success<ReturnType<typeof buildFields<S, CustomRoutes, Pages>>>;
 
 type BuiltNamespace<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
-> = BuiltFields<S, CustomRoutes> & {
+	Pages extends WidestPages,
+> = BuiltFields<S, CustomRoutes, Pages> & {
 	readonly children: ApplyLambdaToObjectValues<
 		BuiltNamespaceLambda,
 		S["children"]
@@ -553,36 +597,41 @@ type BuiltNamespace<
 interface NamespaceHandles<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
+	Pages extends WidestPages,
 > {
-	readonly built: BuiltNamespace<S, CustomRoutes>;
-	readonly loaded: LoadedNamespace<S, CustomRoutes>;
+	readonly built: BuiltNamespace<S, CustomRoutes, Pages>;
+	readonly loaded: LoadedNamespace<S, CustomRoutes, Pages>;
 }
 
 interface NamespaceHandlesLambda extends HKT.TypeLambda {
 	readonly type: NamespaceHandles<
 		InferNamespace<this["Target"]>["fields"],
-		InferNamespace<this["Target"]>["customRoutes"]
+		InferNamespace<this["Target"]>["customRoutes"],
+		InferNamespace<this["Target"]>["pages"]
 	>;
 }
 
 interface BuiltNamespaceLambda extends HKT.TypeLambda {
 	readonly type: BuiltNamespace<
 		InferNamespace<this["Target"]>["fields"],
-		InferNamespace<this["Target"]>["customRoutes"]
+		InferNamespace<this["Target"]>["customRoutes"],
+		InferNamespace<this["Target"]>["pages"]
 	>;
 }
 
 interface LoadedNamespaceLambda extends HKT.TypeLambda {
 	readonly type: LoadedNamespace<
 		InferNamespace<this["Target"]>["fields"],
-		InferNamespace<this["Target"]>["customRoutes"]
+		InferNamespace<this["Target"]>["customRoutes"],
+		InferNamespace<this["Target"]>["pages"]
 	>;
 }
 
 const loadTree = Effect.fn("loadNamespace")(function* <
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
->(manifest: TreeManifest<S, CustomRoutes>, baseUrl: string | undefined) {
+	Pages extends WidestPages,
+>(manifest: TreeManifest<S, CustomRoutes, Pages>, baseUrl: string | undefined) {
 	const services = yield* Effect.context<never>().pipe(
 		Effect.map(Context.omit(Tracer.ParentSpan)),
 	);
@@ -596,14 +645,15 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 	const buildShared = <
 		TreeS extends WidestNamespaceFields,
 		TreeCustomRoutes extends WidestCustomRoutes,
+		TreePages extends WidestPages,
 	>(
-		manifest: TreeManifest<TreeS, TreeCustomRoutes>,
+		manifest: TreeManifest<TreeS, TreeCustomRoutes, TreePages>,
 	) =>
 		Effect.gen(function* () {
 			const existing = sharedHandles.get(manifest);
 			if (typeof existing !== "undefined") {
 				// Set to the map right below
-				return existing as NamespaceHandles<TreeS, TreeCustomRoutes>;
+				return existing as NamespaceHandles<TreeS, TreeCustomRoutes, TreePages>;
 			}
 			const handles = yield* build(
 				manifest,
@@ -616,11 +666,12 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 	const build = <
 		TreeS extends WidestNamespaceFields,
 		TreeCustomRoutes extends WidestCustomRoutes,
+		TreePages extends WidestPages,
 	>(
-		manifest: TreeManifest<TreeS, TreeCustomRoutes>,
+		manifest: TreeManifest<TreeS, TreeCustomRoutes, TreePages>,
 		namespace: NamespacePath,
 	): Effect.Effect<
-		NamespaceHandles<TreeS, TreeCustomRoutes>,
+		NamespaceHandles<TreeS, TreeCustomRoutes, TreePages>,
 		Effect.Error<ReturnType<typeof buildFields>>,
 		Effect.Services<ReturnType<typeof buildFields>>
 	> =>
@@ -666,8 +717,9 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 export const loadNamespaceEffect = Effect.fnUntraced(function* <
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
+	Pages extends WidestPages,
 >(
-	manifest: TreeManifest<S, CustomRoutes>,
+	manifest: TreeManifest<S, CustomRoutes, Pages>,
 	options?: { readonly baseUrl?: string },
 ) {
 	const telemetry = yield* Layer.build(otlpTelemetry(options?.baseUrl));
@@ -684,6 +736,7 @@ export const loadNamespaceEffect = Effect.fnUntraced(function* <
 		topic: built.topic,
 		rpc: built.rpc,
 		customRoute: built.customRoute,
+		page: built.page,
 		children: built.children,
 		auth,
 	};
@@ -692,12 +745,13 @@ export const loadNamespaceEffect = Effect.fnUntraced(function* <
 const adaptNamespace = <
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
+	Pages extends WidestPages,
 >(
 	services: Context.Context<never>,
 	runSubscription: (subscription: Effect.Effect<void>) => Fiber.Fiber<void>,
 	namespace: NamespacePath,
-	fields: BuiltFields<S, CustomRoutes>,
-	children: LoadedNamespace<S, CustomRoutes>["children"],
+	fields: BuiltFields<S, CustomRoutes, Pages>,
+	children: LoadedNamespace<S, CustomRoutes, Pages>["children"],
 ) => {
 	const runPromise = Effect.runPromiseWith(services);
 	const runFork = Effect.runForkWith(services);
@@ -799,6 +853,7 @@ const adaptNamespace = <
 		topic,
 		rpc,
 		customRoute: fields.customRoute,
+		page: fields.page,
 		children,
 	};
 };
@@ -806,6 +861,7 @@ const adaptNamespace = <
 export interface LoadedNamespace<
 	S extends WidestNamespaceFields = WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes = WidestCustomRoutes,
+	Pages extends WidestPages = WidestPages,
 > {
 	readonly replicant: {
 		readonly [K in keyof S["replicant"] & string]: ReplicantField<
@@ -829,10 +885,16 @@ export interface LoadedNamespace<
 	readonly customRoute: {
 		readonly [R in keyof CustomRoutes & string]: CustomRoute;
 	};
+	readonly page: {
+		readonly [G in PageGroup]: {
+			readonly [Name in keyof NonNullable<Pages[G]> & string]: Page;
+		};
+	};
 	readonly children: {
 		readonly [K in keyof S["children"] & string]: LoadedNamespace<
 			InferNamespace<S["children"][K]>["fields"],
-			InferNamespace<S["children"][K]>["customRoutes"]
+			InferNamespace<S["children"][K]>["customRoutes"],
+			InferNamespace<S["children"][K]>["pages"]
 		>;
 	};
 }
@@ -840,7 +902,8 @@ export interface LoadedNamespace<
 export type LoadedRoot<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
-> = LoadedNamespace<S, CustomRoutes> & {
+	Pages extends WidestPages,
+> = LoadedNamespace<S, CustomRoutes, Pages> & {
 	readonly auth: ReturnType<typeof adaptAuthClient>;
 	readonly reportError: (error: unknown) => void;
 	readonly dispose: () => void;
@@ -852,8 +915,9 @@ export type LoadedRoot<
 export async function loadNamespace<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
+	Pages extends WidestPages,
 >(
-	manifest: TreeManifest<S, CustomRoutes>,
+	manifest: TreeManifest<S, CustomRoutes, Pages>,
 	options?: {
 		baseUrl?: string;
 		fieldTransport?:
@@ -863,7 +927,7 @@ export async function loadNamespace<
 			| (() => MessageChannel)
 			| Effect.Effect<MessageChannel, never, never>;
 	},
-): Promise<LoadedRoot<S, CustomRoutes>> {
+): Promise<LoadedRoot<S, CustomRoutes, Pages>> {
 	const baseUrl = options?.baseUrl;
 	const fieldTransport = options?.fieldTransport;
 	const messageChannel = options?.messageChannel;
@@ -895,7 +959,7 @@ export async function loadNamespace<
 			Effect.onError(() => runtime.disposeEffect),
 		),
 	);
-	const { replicant, computed, topic, rpc, customRoute, children } =
+	const { replicant, computed, topic, rpc, customRoute, page, children } =
 		root.loaded;
 
 	return {
@@ -904,6 +968,7 @@ export async function loadNamespace<
 		topic,
 		rpc,
 		customRoute,
+		page,
 		children,
 		auth: adaptAuthClient(runtime, Effect.succeed(auth)),
 		reportError: (error) => {

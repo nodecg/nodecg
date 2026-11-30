@@ -4,6 +4,7 @@ import { tickerManifest } from "./manifest.ts";
 
 export const tickerNamespace = implementNamespace(tickerManifest, {
 	seedReplicant: { messages: () => [] },
+	frontend: { dir: [import.meta.resolve("../frontend")] },
 	implementRpc: {
 		post: async (text, ctx) => {
 			await ctx.replicant.messages.update((messages) => [

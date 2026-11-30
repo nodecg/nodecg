@@ -21,6 +21,7 @@ export {
 	type TopicField,
 	type RpcField,
 	type CustomRoute,
+	type Page,
 } from "./load-namespace.ts";
 export { otlpTelemetry } from "./otlp-telemetry.ts";
 export { type FieldFailure, type TerminalFieldFailure } from "./field-cells.ts";

@@ -28,6 +28,7 @@ function Dashboard() {
 				/>
 				<button type="submit">Post</button>
 			</form>
+			<iframe src={ticker.page.dashboard.ticker.url} title="Ticker" />
 		</>
 	);
 }

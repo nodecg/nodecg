@@ -197,6 +197,35 @@ describe("defineNamespace", () => {
 			).toThrow('"Webhook" in "show" differs from "webhook" only in case');
 		});
 
+		test("rejects a page name outside the allowed characters", () => {
+			expect(() =>
+				defineNamespace("show", {
+					// @ts-expect-error a slash is not allowed
+					page: { dashboard: { "a/b": {} } },
+				}),
+			).toThrow(
+				'"a/b" in "show" must use only A-Z, a-z, 0-9, "_" and "-", and not be a Windows device name',
+			);
+		});
+
+		test("rejects page names that differ only in case", () => {
+			expect(() =>
+				defineNamespace("show", {
+					// @ts-expect-error differs from Panel only in case
+					page: { dashboard: { Panel: {}, panel: {} } },
+				}),
+			).toThrow('"panel" in "show" differs from "Panel" only in case');
+		});
+
+		test("rejects an unknown page group", () => {
+			expect(() =>
+				defineNamespace("show", {
+					// @ts-expect-error graphic is not a page group
+					page: { dashboard: { panel: {} }, graphic: { overlay: {} } },
+				}),
+			).toThrow('"graphic" in "show" is not a page group');
+		});
+
 		test("rejects a child key outside the allowed characters", () => {
 			const assets = defineNamespace("show-assets", {});
 

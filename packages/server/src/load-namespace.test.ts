@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { testLayer } from "@nodecg-private/test-utils";
-import { defineNamespace } from "@nodecg/core";
+import { defineNamespace, definePages } from "@nodecg/core";
 import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import {
 	assert,
@@ -22,6 +22,7 @@ import {
 	loadNamespaceEffect,
 	ConflictingSharedImplementations,
 	DuplicateSharedNamespace,
+	MissingFrontend,
 	SharedNamespaceCaseClash,
 	UnimplementedChild,
 } from "./load-namespace.ts";
@@ -512,6 +513,23 @@ describe("children", () => {
 			expect(error).toStrictEqual(
 				UnimplementedChild.make({ namespace: "show", child: "assets" }),
 			);
+		}),
+	);
+});
+
+describe("pages", () => {
+	testInMemory(
+		"fails when a namespace with pages has no frontend",
+		Effect.gen(function* () {
+			const manifest = defineNamespace("show", {
+				page: definePages({ dashboard: { panel: {} } }),
+			});
+			// @ts-expect-error a namespace with pages needs a frontend
+			const show = implementNamespace(manifest, {});
+
+			const error = yield* loadNamespaceEffect(show).pipe(Effect.flip);
+
+			expect(error).toStrictEqual(MissingFrontend.make({ namespace: "show" }));
 		}),
 	);
 });
