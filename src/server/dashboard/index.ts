@@ -35,7 +35,7 @@ export class DashboardLib {
 
 		app.use(express.static(BUILD_PATH));
 
-		app.use("/node_modules/:filePath(.*)", (req, res, next) => {
+		app.use("/node_modules/:filePath(.*)", authCheck, (req, res, next) => {
 			const rootNodeModulesPath = path.join(rootPath, "node_modules");
 			const basePath = nodecgPath;
 			const filePath = req.params["filePath"]!;

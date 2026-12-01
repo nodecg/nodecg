@@ -157,7 +157,7 @@ async function installNodecg(
 		throw new Error(`Failed to determine target NodeCG version`);
 	}
 	const releaseResponse = await fetch(
-		`http://registry.npmjs.org/nodecg/${targetVersion}`,
+		`https://registry.npmjs.org/nodecg/${targetVersion}`,
 	);
 	if (!releaseResponse.ok) {
 		throw new Error(

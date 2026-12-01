@@ -7,6 +7,7 @@ import type { GraphicRegRequest, RootNS } from "../../types/socket-protocol";
 import type { BundleManager } from "../bundle-manager";
 import type { Replicator } from "../replicant/replicator";
 import type { ServerReplicant } from "../replicant/server-replicant";
+import { authCheck } from "../util/authcheck";
 import { injectScripts } from "../util/injectscripts";
 import { isChildPath } from "../util/is-child-path";
 import { nodecgPath } from "../util/nodecg-path";
@@ -159,7 +160,7 @@ export class RegistrationCoordinator {
 			});
 		});
 
-		app.get("/instance/*", (req, res, next) => {
+		app.get("/instance/*", authCheck, (req, res, next) => {
 			const resName = req.path.split("/").slice(2).join("/");
 
 			// If it's a HTML file, inject the graphic setup script and serve that

@@ -16,6 +16,7 @@ import { getSchemaDefault } from "../../shared/utils/compileJsonSchema";
 import type { NodeCG } from "../../types/nodecg";
 import { createLogger } from "../logger";
 import { getNodecgRoot } from "../nodecg-root";
+import { isChildPath } from "../util/is-child-path";
 import { isLegacyProject } from "../util/project-type";
 import { rootPath } from "../util/root-path";
 import { formatSchema } from "./schema-hacks";
@@ -48,7 +49,9 @@ export class ServerReplicant<
 
 		function getBundlePath() {
 			if (isLegacyProject) {
-				return path.join(getNodecgRoot(), "bundles", namespace);
+				const bundlesDir = path.resolve(getNodecgRoot(), "bundles");
+				const bundlePath = path.join(bundlesDir, namespace);
+				return isChildPath(bundlesDir, bundlePath) ? bundlePath : false;
 			}
 			const rootPackageJson = fs.readFileSync(
 				path.join(rootPath, "package.json"),

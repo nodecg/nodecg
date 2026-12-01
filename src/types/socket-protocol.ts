@@ -113,15 +113,18 @@ export interface ClientToServerEvents {
 					schema: Record<string, any>;
 					schemaSum: string;
 			  },
-		callback: (
-			rejectReason: string | undefined,
-			data: {
-				value: any;
-				revision: number;
-				schema?: Record<string, any>;
-				schemaSum?: string;
-			},
-		) => void,
+		callback: {
+			(rejectReason: string, data: undefined): void;
+			(
+				rejectReason: string | undefined,
+				data: {
+					value: any;
+					revision: number;
+					schema?: Record<string, any>;
+					schemaSum?: string;
+				},
+			): void;
+		},
 	) => void;
 	"replicant:read": (
 		request: {

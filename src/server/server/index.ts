@@ -325,6 +325,7 @@ export class NodeCGServer extends TypedEmitter<EventMap> {
 			io,
 			databaseAdapter,
 			persistedReplicantEntities,
+			bundleManager,
 		);
 		this._replicator = replicator;
 

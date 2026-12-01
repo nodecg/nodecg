@@ -7,6 +7,7 @@ import { klona as clone } from "klona/json";
 import type { NodeCG } from "../types/nodecg";
 import type { Replicator } from "./replicant/replicator";
 import type { ServerReplicant } from "./replicant/server-replicant";
+import { authCheck } from "./util/authcheck";
 import { nodecgPath } from "./util/nodecg-path";
 import { sendFile } from "./util/send-file";
 
@@ -89,10 +90,12 @@ export class SoundsLib {
 
 		this.app.get(
 			"/sound/:bundleName/:cueName/default.mp3",
+			authCheck,
 			this._serveDefault.bind(this),
 		);
 		this.app.get(
 			"/sound/:bundleName/:cueName/default.ogg",
+			authCheck,
 			this._serveDefault.bind(this),
 		);
 	}
