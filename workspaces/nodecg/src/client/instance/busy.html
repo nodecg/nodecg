@@ -48,7 +48,12 @@
 			// This includes the active instance *and* all "busy" pages waiting for that graphic to become available.
 			window.socket.on("graphicKill", function (pathToKill) {
 				if (pathToKill === qs["pathname"]) {
-					window.location.href = "/instance/killed.html?path=" + qs["pathname"];
+					var killedUrl = new URL(
+						"/instance/killed.html",
+						window.location.origin,
+					);
+					killedUrl.searchParams.set("pathname", qs["pathname"]);
+					window.location.href = killedUrl.href;
 				}
 			});
 
