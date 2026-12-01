@@ -6,7 +6,7 @@ import hasha from 'hasha';
 
 import type { Replicator } from './replicant';
 import type ServerReplicant from './replicant/server-replicant';
-import { sendFile } from './util';
+import { authCheck, sendFile } from './util';
 import type { NodeCG } from '../types/nodecg';
 import { nodecgRootPath } from '../shared/utils/rootPath';
 
@@ -73,8 +73,8 @@ export default class SoundsLib {
 			}
 		});
 
-		this.app.get('/sound/:bundleName/:cueName/default.mp3', this._serveDefault.bind(this));
-		this.app.get('/sound/:bundleName/:cueName/default.ogg', this._serveDefault.bind(this));
+		this.app.get('/sound/:bundleName/:cueName/default.mp3', authCheck, this._serveDefault.bind(this));
+		this.app.get('/sound/:bundleName/:cueName/default.ogg', authCheck, this._serveDefault.bind(this));
 	}
 
 	private _serveDefault(req: express.Request, res: express.Response, next: express.NextFunction): void {

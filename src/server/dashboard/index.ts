@@ -31,7 +31,7 @@ export class DashboardLib {
 
 		app.use(express.static(BUILD_PATH));
 
-		app.use('/node_modules', express.static(path.join(nodecgRootPath, 'node_modules')));
+		app.use('/node_modules', ncgUtils.authCheck, express.static(path.join(nodecgRootPath, 'node_modules')));
 
 		app.get('/', (_, res) => {
 			res.redirect('/dashboard/');

@@ -38,6 +38,9 @@
 
 			document.getElementById('graphicPath').textContent = qs['pathname'];
 
+			var graphicUrl = new URL(qs['pathname'], window.location.origin);
+			var isSameOrigin = graphicUrl.origin === window.location.origin;
+
 			// TODO: show error if qs['pathname'] is undefined
 
 			// The dashboard will have some kind of killswitch to destroy all instances of a singleInstance graphic.
@@ -55,8 +58,8 @@
 			function _checkAvailability() {
 				window.socket.emit('graphic:queryAvailability', qs['pathname'], function (_error, available) {
 					// If the graphic is available, go to it
-					if (available) {
-						window.location.href = qs['pathname'];
+					if (available && isSameOrigin) {
+						window.location.href = graphicUrl.href;
 					}
 				});
 			}

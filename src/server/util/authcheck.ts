@@ -34,7 +34,7 @@ export default async function (req: express.Request, res: express.Response, next
 				req.session?.destroy(() => {
 					res.clearCookie('socketToken', {
 						secure: req.secure,
-						sameSite: req.secure ? 'none' : undefined,
+						sameSite: 'lax',
 					});
 					res.clearCookie('connect.sid', { path: '/' });
 					res.clearCookie('io', { path: '/' });
@@ -82,7 +82,7 @@ export default async function (req: express.Request, res: express.Response, next
 			// where we don't have a session.
 			res.cookie('socketToken', apiKey.secret_key, {
 				secure: req.secure,
-				sameSite: req.secure ? 'none' : undefined,
+				sameSite: 'lax',
 			});
 
 			next();

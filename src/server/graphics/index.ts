@@ -76,7 +76,7 @@ export default class GraphicsLib {
 		});
 
 		// This isn't really a graphics-specific thing, should probably be in the main server lib.
-		app.get('/bundles/:bundleName/:target(bower_components|node_modules)/*', (req, res, next) => {
+		app.get('/bundles/:bundleName/:target(bower_components|node_modules)/*', authCheck, (req, res, next) => {
 			const { bundleName } = req.params;
 			const bundle = bundleManager.find(bundleName!);
 			if (!bundle) {

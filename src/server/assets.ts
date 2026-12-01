@@ -234,20 +234,6 @@ export const createAssetsMiddleware = (bundles: NodeCG.Bundle[], replicator: Rep
 
 	const assetsRouter = express.Router();
 
-	const upload = multer({
-		storage: multer.diskStorage({
-			destination: ASSETS_ROOT,
-			filename: (req, file, cb) => {
-				const params = req.params;
-				cb(
-					null,
-					`${params['namespace']}/${params['category']}/${Buffer.from(file.originalname, 'latin1').toString('utf8')}`,
-				);
-			},
-		}),
-	});
-	const uploader = upload.array('file', 64);
-
 	// Retrieving existing files
 	const getParamsSchema = z.object({
 		namespace: z.string(),
@@ -270,6 +256,10 @@ export const createAssetsMiddleware = (bundles: NodeCG.Bundle[], replicator: Rep
 	);
 
 	// Upload new files
+	const uploadParamsSchema = z.object({
+		namespace: z.string(),
+		category: z.string(),
+	});
 	assetsRouter.post(
 		'/:namespace/:category',
 
@@ -278,6 +268,23 @@ export const createAssetsMiddleware = (bundles: NodeCG.Bundle[], replicator: Rep
 
 		// Then receive the files they are sending, up to a max of 64.
 		(req, res, next) => {
+			const params = uploadParamsSchema.parse(req.params);
+			if (!getCollectRep(params.namespace, params.category)) {
+				res.sendStatus(404);
+				return;
+			}
+
+			const categoryDir = path.join(ASSETS_ROOT, params.namespace, params.category);
+			const uploader = multer({
+				defParamCharset: 'utf8',
+				storage: multer.diskStorage({
+					destination: categoryDir,
+					filename: (_req, file, cb) => {
+						cb(null, file.originalname);
+					},
+				}),
+			}).array('file', 64);
+
 			uploader(req, res, (err) => {
 				if (err) {
 					console.error(err);
@@ -314,7 +321,17 @@ export const createAssetsMiddleware = (bundles: NodeCG.Bundle[], replicator: Rep
 		// Delete the file (or an send appropriate error).
 		(req, res) => {
 			const params = deleteParamsSchema.parse(req.params);
-			const fullPath = path.join(ASSETS_ROOT, params.namespace, params.category, params.filename);
+			if (!getCollectRep(params.namespace, params.category)) {
+				res.sendStatus(404);
+				return;
+			}
+
+			const categoryDir = path.join(ASSETS_ROOT, params.namespace, params.category);
+			const fullPath = path.join(categoryDir, params.filename);
+			if (path.dirname(fullPath) !== categoryDir) {
+				res.sendStatus(404);
+				return;
+			}
 
 			fs.unlink(fullPath, (err) => {
 				if (err) {

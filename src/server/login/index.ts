@@ -286,7 +286,6 @@ if (config.login.enabled && config.login.local?.enabled && config.login.sessionS
 			},
 			async (username: string, password: string, done: StrategyDoneCb) => {
 				try {
-					const roles: Role[] = [];
 					const foundUser = allowedUsers?.find((u: { username: string; password: string }) => u.username === username);
 					let allowed = false;
 
@@ -302,17 +301,21 @@ if (config.login.enabled && config.login.local?.enabled && config.login.sessionS
 
 						if (expected === actual) {
 							allowed = true;
-							roles.push(await getSuperUserRole());
 						}
 					}
 
 					log.info('(Local) %s "%s" access', allowed ? 'Granting' : 'Denying', username);
 
+					if (!allowed) {
+						done(undefined);
+						return;
+					}
+
 					const user = await upsertUser({
 						name: username,
 						provider_type: 'local',
 						provider_hash: username,
-						roles,
+						roles: [await getSuperUserRole()],
 					});
 					done(undefined, user);
 					return;
@@ -360,6 +363,7 @@ export async function createMiddleware(callbacks: {
 			path: '/',
 			httpOnly: true,
 			secure: config.ssl?.enabled,
+			sameSite: 'lax',
 		},
 	});
 
@@ -413,7 +417,7 @@ export async function createMiddleware(callbacks: {
 			res.clearCookie('io', { path: '/' });
 			res.clearCookie('socketToken', {
 				secure: req.secure,
-				sameSite: req.secure ? 'none' : undefined,
+				sameSite: 'lax',
 			});
 			res.redirect('/login');
 		});

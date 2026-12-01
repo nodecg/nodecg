@@ -273,7 +273,7 @@ export class NodeCGServer extends TypedEmitter<EventMap> {
 		}
 
 		const persistedReplicantEntities = await database.getRepository(db.Replicant).find();
-		const replicator = new Replicator(io, persistedReplicantEntities);
+		const replicator = new Replicator(io, persistedReplicantEntities, bundleManager);
 		this._replicator = replicator;
 
 		const graphics = new GraphicsLib(io, bundleManager, replicator);

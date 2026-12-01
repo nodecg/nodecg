@@ -6,7 +6,7 @@ import fs from 'fs';
 import express from 'express';
 
 // Ours
-import { injectScripts } from '../util';
+import { authCheck, injectScripts } from '../util';
 import type { Replicator } from '../replicant';
 import type ServerReplicant from '../replicant/server-replicant';
 import type { RootNS, GraphicRegRequest } from '../../types/socket-protocol';
@@ -155,7 +155,7 @@ export default class RegistrationCoordinator {
 			});
 		});
 
-		app.get('/instance/*', (req, res, next) => {
+		app.get('/instance/*', authCheck, (req, res, next) => {
 			const resName = req.path.split('/').slice(2).join('/');
 
 			// If it's a HTML file, inject the graphic setup script and serve that

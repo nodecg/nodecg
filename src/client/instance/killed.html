@@ -35,7 +35,11 @@
 		})(window.location.search.substr(1).split('&'));
 
 		document.getElementById('graphicPath').textContent = qs['pathname'];
-		document.getElementById('graphicLink').setAttribute('href', qs['pathname']);
+
+		var graphicUrl = new URL(qs['pathname'], window.location.origin);
+		if (graphicUrl.origin === window.location.origin) {
+			document.getElementById('graphicLink').setAttribute('href', graphicUrl.href);
+		}
 
 		// TODO: show error if qs['pathname'] is undefined
 	</script>
