@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.1](https://github.com/nodecg/nodecg/compare/nodecg-v2.8.0...nodecg-v2.8.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* querystring parsing in busy.html ([9f06ac7](https://github.com/nodecg/nodecg/commit/9f06ac745b8276778e5cdcd4a89a32d788f93c99))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @nodecg/cli bumped from 2.8.0 to 2.8.1
+
 ## [2.8.0](https://github.com/nodecg/nodecg/compare/nodecg-v2.6.4...nodecg-v2.8.0) (2026-06-28)
 
 
