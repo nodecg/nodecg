@@ -34,7 +34,7 @@ export const dashboardRouter = Effect.fn("dashboardRouter")(function* (
 
 	app.use(express.static(BUILD_PATH));
 
-	app.use("/node_modules/:filePath(*)", (req, res, next) => {
+	app.use("/node_modules/:filePath(*)", authCheck, (req, res, next) => {
 		const startDir = rootPaths.nodecgInstalledPath;
 		const limitDir = rootPaths.runtimeRootPath;
 		const filePath = req.params.filePath!;

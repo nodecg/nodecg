@@ -337,7 +337,6 @@ export function createMiddleware(
 				},
 				async (username: string, password: string, done: StrategyDoneCb) => {
 					try {
-						const roles: Role[] = [];
 						const foundUser = allowedUsers?.find(
 							(u: { username: string; password: string }) =>
 								u.username === username,
@@ -359,7 +358,6 @@ export function createMiddleware(
 
 							if (expected === actual) {
 								allowed = true;
-								roles.push(await db.getSuperUserRole());
 							}
 						}
 
@@ -369,11 +367,16 @@ export function createMiddleware(
 							username,
 						);
 
+						if (!allowed) {
+							done(undefined);
+							return;
+						}
+
 						const user = await db.upsertUser({
 							name: username,
 							provider_type: "local",
 							provider_hash: username,
-							roles,
+							roles: [await db.getSuperUserRole()],
 						});
 						done(undefined, user);
 						return;
@@ -413,6 +416,7 @@ export function createMiddleware(
 			path: "/",
 			httpOnly: true,
 			secure: config.ssl?.enabled,
+			sameSite: "lax",
 		},
 	});
 
@@ -499,7 +503,7 @@ export function createMiddleware(
 			res.clearCookie("io", { path: "/" });
 			res.clearCookie("socketToken", {
 				secure: req.secure,
-				sameSite: req.secure ? "none" : undefined,
+				sameSite: "lax",
 			});
 			res.redirect("/login");
 		});

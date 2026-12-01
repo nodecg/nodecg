@@ -11,8 +11,12 @@ export function recursivelyFindFileInNodeModules(
 	limitDir: string,
 	targetFilePath: string,
 ) {
-	const fileFullPath = path.join(startDir, "node_modules", targetFilePath);
-	if (isChildPath(limitDir, fileFullPath) && fs.existsSync(fileFullPath)) {
+	const nodeModulesDir = path.join(startDir, "node_modules");
+	const fileFullPath = path.join(nodeModulesDir, targetFilePath);
+	if (
+		isChildPath(nodeModulesDir, fileFullPath) &&
+		fs.existsSync(fileFullPath)
+	) {
 		return fileFullPath;
 	}
 	const parentDir = path.dirname(startDir);

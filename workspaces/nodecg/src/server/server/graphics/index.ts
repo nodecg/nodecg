@@ -86,6 +86,7 @@ export const graphicsRouter = Effect.fn("graphicsRouter")(function* (
 
 	app.get(
 		"/bundles/:bundleName/bower_components/:filePath(*)",
+		authCheck,
 		(req, res, next) => {
 			const { bundleName } = req.params;
 			const bundle = bundleManager.find(bundleName!);
@@ -104,6 +105,7 @@ export const graphicsRouter = Effect.fn("graphicsRouter")(function* (
 	// This isn't really a graphics-specific thing, should probably be in the main server lib.
 	app.get(
 		"/bundles/:bundleName/node_modules/:filePath(*)",
+		authCheck,
 		async (req, res, next) => {
 			const { bundleName } = req.params;
 			if (!bundleName) {

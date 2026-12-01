@@ -9,6 +9,7 @@ import { klona as clone } from "klona/json";
 import type { NodeCG } from "../../types/nodecg.js";
 import type { Replicator } from "../replicant/replicator.js";
 import type { ServerReplicant } from "../replicant/server-replicant.js";
+import { authCheck } from "../util/authcheck.js";
 import { sendFile } from "../util/send-file/index.js";
 
 export const soundsRouter = Effect.fn("soundsRouter")(function* (
@@ -84,8 +85,8 @@ export const soundsRouter = Effect.fn("soundsRouter")(function* (
 		}
 	}
 
-	app.get("/sound/:bundleName/:cueName/default.mp3", serveDefault);
-	app.get("/sound/:bundleName/:cueName/default.ogg", serveDefault);
+	app.get("/sound/:bundleName/:cueName/default.mp3", authCheck, serveDefault);
+	app.get("/sound/:bundleName/:cueName/default.ogg", authCheck, serveDefault);
 
 	function serveDefault(
 		req: express.Request,

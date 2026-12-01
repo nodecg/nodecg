@@ -11,6 +11,7 @@ import type {
 } from "../../../types/socket-protocol.js";
 import type { Replicator } from "../../replicant/replicator.js";
 import type { ServerReplicant } from "../../replicant/server-replicant.js";
+import { authCheck } from "../../util/authcheck.js";
 import { injectScripts } from "../../util/injectscripts.js";
 import { isChildPath } from "../../util/is-child-path.js";
 import { BundleManager } from "../bundle-manager.js";
@@ -162,7 +163,7 @@ export const registrationCoordinator = Effect.fn("registrationCoordinator")(
 			});
 		});
 
-		app.get("/instance/*", (req, res, next) => {
+		app.get("/instance/*", authCheck, (req, res, next) => {
 			const resName = req.path.split("/").slice(2).join("/");
 
 			// If it's a HTML file, inject the graphic setup script and serve that

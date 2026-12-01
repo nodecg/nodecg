@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 
 import type {
 	DatabaseAdapter,
 	Replicant as ReplicantModel,
 } from "@nodecg/database-adapter-types";
+import { rootPaths } from "@nodecg/internal-util";
 import { klona as clone } from "klona/json";
 
 import { stringifyError } from "../../shared/utils/errors";
@@ -14,11 +16,30 @@ import type {
 	TypedServerSocket,
 } from "../../types/socket-protocol";
 import { createLogger } from "../logger";
+import type { BundleManager } from "../server/bundle-manager";
+import { isChildPath } from "../util/is-child-path";
 import { throttleName } from "../util/throttle-name";
 import type { ServerReplicant } from "./server-replicant";
 import { ServerReplicant as Replicant } from "./server-replicant";
 
 const log = createLogger("replicator");
+
+function isClientSchemaPathAllowed(
+	bundle: NodeCG.Bundle | undefined,
+	opts: { schemaPath?: unknown } | undefined,
+) {
+	const schemaPath = opts?.schemaPath;
+	if (!schemaPath) {
+		return true;
+	}
+	if (typeof schemaPath !== "string" || typeof bundle === "undefined") {
+		return false;
+	}
+	return isChildPath(
+		path.resolve(bundle.dir, "schemas"),
+		path.resolve(rootPaths.getRuntimeRoot(), schemaPath),
+	);
+}
 
 export class Replicator {
 	readonly declaredReplicants = new Map<string, Map<string, Replicant<any>>>();
@@ -29,11 +50,15 @@ export class Replicator {
 
 	private readonly _pendingSave = new WeakMap<Replicant<any>, Promise<any>>();
 
+	readonly #bundleManager: BundleManager;
+
 	constructor(
 		public readonly io: RootNS,
 		private readonly db: DatabaseAdapter,
 		repEntities: ReplicantModel[],
+		bundleManager: BundleManager,
 	) {
+		this.#bundleManager = bundleManager;
 		this.io = io;
 		io.on("connection", (socket) => {
 			this._attachToSocket(socket);
@@ -219,6 +244,20 @@ export class Replicator {
 				"received replicant:declare",
 				JSON.stringify(data, undefined, 2),
 			);
+			if (
+				!this.declaredReplicants.get(data.namespace)?.has(data.name) &&
+				!isClientSchemaPathAllowed(
+					this.#bundleManager.find(data.namespace),
+					data.opts,
+				)
+			) {
+				cb(
+					`Schema path for replicant "${data.namespace}:${data.name}" is outside its bundle's schemas directory`,
+					undefined,
+				);
+				return;
+			}
+
 			try {
 				const replicant = this.declare(data.name, data.namespace, data.opts);
 				cb(undefined, {
@@ -241,6 +280,20 @@ export class Replicator {
 				"received replicant:proposeOperations",
 				JSON.stringify(data, undefined, 2),
 			);
+			if (
+				!this.declaredReplicants.get(data.namespace)?.has(data.name) &&
+				!isClientSchemaPathAllowed(
+					this.#bundleManager.find(data.namespace),
+					data.opts,
+				)
+			) {
+				cb(
+					`Ignored operations for replicant "${data.namespace}:${data.name}" with a schema path outside its bundle's schemas directory`,
+					undefined,
+				);
+				return;
+			}
+
 			const serverReplicant = this.declare(
 				data.name,
 				data.namespace,

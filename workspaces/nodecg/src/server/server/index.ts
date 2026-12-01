@@ -313,7 +313,13 @@ export const createServer = Effect.fn("createServer")(function* (
 
 	const replicator = yield* Effect.acquireRelease(
 		Effect.sync(
-			() => new Replicator(io, databaseAdapter, persistedReplicantEntities),
+			() =>
+				new Replicator(
+					io,
+					databaseAdapter,
+					persistedReplicantEntities,
+					bundleManager,
+				),
 		),
 		(replicator) => Effect.sync(() => replicator.saveAllReplicants()),
 	);

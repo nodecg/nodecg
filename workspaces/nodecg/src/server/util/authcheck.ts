@@ -28,7 +28,7 @@ export const authCheck: express.RequestHandler = async (req, res, next) => {
 				req.session?.destroy(() => {
 					res.clearCookie("socketToken", {
 						secure: req.secure,
-						sameSite: req.secure ? "none" : undefined,
+						sameSite: "lax",
 					});
 					res.clearCookie("connect.sid", { path: "/" });
 					res.clearCookie("io", { path: "/" });
@@ -80,7 +80,7 @@ export const authCheck: express.RequestHandler = async (req, res, next) => {
 			// where we don't have a session.
 			res.cookie("socketToken", apiKey.secret_key, {
 				secure: req.secure,
-				sameSite: req.secure ? "none" : undefined,
+				sameSite: "lax",
 			});
 
 			next();
