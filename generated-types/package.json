@@ -2,7 +2,7 @@
   "name": "@nodecg/types",
   "description": "Typings package for NodeCG",
   "types": "index.d.ts",
-  "version": "2.1.12",
+  "version": "2.2.6",
   "repository": {
     "type": "git",
     "url": "https://github.com/nodecg/nodecg.git"
@@ -31,8 +31,8 @@
     "@types/ws": "^8.5.12",
     "ajv": "^8.12.0",
     "connect-typeorm": "^2.0.0",
-    "socket.io": "^4.7.2",
-    "socket.io-client": "^4.7.2",
+    "socket.io": "~4.7.2",
+    "socket.io-client": "~4.7.2",
     "ts-essentials": "^9.4.1",
     "typeorm": "0.3.11",
     "winston": "^3.11.0",
