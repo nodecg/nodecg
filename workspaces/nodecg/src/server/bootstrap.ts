@@ -27,7 +27,6 @@ import { ConfigError, Effect, Fiber } from "effect";
 import { UnknownError } from "./_effect/boundary";
 import { expectError } from "./_effect/expect-error";
 import { withLogLevelConfig } from "./_effect/log-level";
-import { withSpanProcessorLive } from "./_effect/span-logger";
 import { exitOnUncaught, sentryEnabled } from "./config";
 import { createServer, FileWatcherReadyTimeoutError } from "./server";
 import { nodecgPackageJson } from "./util/nodecg-package-json";
@@ -73,7 +72,6 @@ const main = Effect.fn("main")(function* () {
 
 NodeRuntime.runMain(
 	main().pipe(
-		withSpanProcessorLive,
 		withLogLevelConfig,
 		expectError<
 			UnknownError | ConfigError.ConfigError | FileWatcherReadyTimeoutError
