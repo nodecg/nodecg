@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.2](https://github.com/nodecg/nodecg/compare/cli-v2.8.1...cli-v2.8.2) (2026-12-05)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize nodecg versions
+
 ## [2.8.1](https://github.com/nodecg/nodecg/compare/cli-v2.8.0...cli-v2.8.1) (2026-12-01)
 
 

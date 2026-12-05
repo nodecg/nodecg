@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.2](https://github.com/nodecg/nodecg/compare/nodecg-v2.8.1...nodecg-v2.8.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** remove span loggers ([#938](https://github.com/nodecg/nodecg/issues/938)) ([f27d534](https://github.com/nodecg/nodecg/commit/f27d5340db276a1e9715045546b1ed66ae1889c4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @nodecg/cli bumped from 2.8.1 to 2.8.2
+
 ## [2.8.1](https://github.com/nodecg/nodecg/compare/nodecg-v2.8.0...nodecg-v2.8.1) (2026-12-01)
 
 
