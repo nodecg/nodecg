@@ -8,6 +8,7 @@ export default defineConfig({
 		"packages/browser",
 		"packages/react",
 		"packages/server",
+		"packages/vite",
 	],
 	platform: "neutral",
 	dts: true,

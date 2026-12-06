@@ -5,7 +5,7 @@ import { showManifest } from "../shared/manifest.ts";
 import { render } from "./store.tsx";
 
 const root = await loadNamespace(showManifest);
-const ticker = root.children.ticker;
+const { pages, ticker } = root.children;
 
 function Dashboard() {
 	const [message, setMessage] = useState("");
@@ -29,6 +29,8 @@ function Dashboard() {
 				<button type="submit">Post</button>
 			</form>
 			<iframe src={ticker.page.dashboard.ticker.url} title="Ticker" />
+			<iframe src={pages.page.dashboard.panel.url} title="Panel" />
+			<iframe src={pages.page.graphics.banner.url} title="Banner" />
 		</>
 	);
 }

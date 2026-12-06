@@ -9,6 +9,7 @@
 		{ "path": "./packages/react" },
 		{ "path": "./packages/server" },
 		{ "path": "./packages/test-utils" },
+		{ "path": "./packages/vite" },
 		{ "path": "./examples" }
 	]
 }

@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { OperatingSystemService } from "@nodecg/server";
 import {
 	Cause,
+	Config,
 	Duration,
 	Effect,
 	FiberSet,
@@ -33,6 +34,7 @@ const BackendSchema = Schema.Struct({
 	superadmins: Schema.String,
 	baseUrl: Schema.String,
 	otlpEndpoint: Schema.String,
+	dev: Schema.Boolean,
 });
 export type Backend = typeof BackendSchema.Type;
 
@@ -63,37 +65,41 @@ class SuiteServerExited extends Schema.TaggedError<SuiteServerExited>()(
 	override readonly message = `suite server ${this.name} exited before ready (${this.code})`;
 }
 
-const forkServer = (backend: Backend, dataDir: string) =>
-	Effect.callback<ChildProcess, SuiteServerExited, OperatingSystemService>(
-		(resume) => {
-			const child = fork(backend.serverEntry, {
-				env: {
-					NODECG_PORT: String(backend.port),
-					NODECG_BASE_URL: backend.baseUrl,
-					NODECG_DATA_DIR: dataDir,
-					NODECG_SUPERADMINS: backend.superadmins,
-					OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
-				},
-				stdio: ["ignore", "inherit", "inherit", "ipc"],
-			});
-			let settled = false;
-			child.once("message", (message: { type?: string }) => {
-				if (message.type === "ready" && !settled) {
-					settled = true;
-					resume(Effect.succeed(child));
-				}
-			});
-			child.once("exit", (code) => {
-				if (!settled) {
-					settled = true;
-					resume(
-						Effect.fail(new SuiteServerExited({ name: backend.name, code })),
-					);
-				}
-			});
-			return stopChild(child);
-		},
-	);
+const forkServer = Effect.fn(function* (backend: Backend, dataDir: string) {
+	const ci = yield* Config.String("CI").pipe(Config.withDefault(""));
+	return yield* Effect.callback<
+		ChildProcess,
+		SuiteServerExited,
+		OperatingSystemService
+	>((resume) => {
+		const child = fork(backend.serverEntry, {
+			env: {
+				NODECG_PORT: String(backend.port),
+				NODECG_BASE_URL: backend.baseUrl,
+				NODECG_DATA_DIR: dataDir,
+				NODECG_SUPERADMINS: backend.superadmins,
+				OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
+				NODECG_DEV: String(backend.dev),
+				CI: ci,
+			},
+			stdio: ["ignore", "inherit", "inherit", "ipc"],
+		});
+		let settled = false;
+		child.once("message", (message: { type?: string }) => {
+			if (message.type === "ready" && !settled) {
+				settled = true;
+				resume(Effect.succeed(child));
+			}
+		});
+		child.once("exit", (code) => {
+			if (!settled) {
+				settled = true;
+				resume(SuiteServerExited.make({ name: backend.name, code }));
+			}
+		});
+		return stopChild(child);
+	});
+});
 
 const stopChild = (child: ChildProcess) =>
 	Effect.gen(function* () {

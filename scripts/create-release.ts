@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Schema } from "effect";
 
 const ignored = ["internal"];
-const independent = ["react"];
+const independent = ["react", "vite"];
 
 const PublishSummary = Schema.Struct({
 	publishedPackages: Schema.Array(

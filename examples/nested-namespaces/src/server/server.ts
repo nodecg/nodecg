@@ -1,12 +1,17 @@
 import { tickerNamespace } from "@nodecg-private/example-plugin-ticker/server";
 import { timeNamespace } from "@nodecg-private/example-plugin-time/server";
+import { pagesNamespace } from "@nodecg-private/example-vite-pages/server";
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 
 import { showManifest } from "../shared/manifest.ts";
 
 const showNamespace = implementNamespace(showManifest, {
 	seedReplicant: { title: () => "Nested namespaces" },
-	children: { ticker: tickerNamespace, time: timeNamespace },
+	children: {
+		pages: pagesNamespace,
+		ticker: tickerNamespace,
+		time: timeNamespace,
+	},
 	implementComputed: {
 		visibleMessages: (ctx) => {
 			const now = ctx.children.time.replicant.time.get();

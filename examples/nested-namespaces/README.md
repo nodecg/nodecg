@@ -1,8 +1,10 @@
 # nested namespaces example
 
-This namespace declares two child namespaces, and uses them to derive computed values for graphics.
+This namespace declares child namespaces, and uses them to derive computed values for graphics.
 
 ## Run
+
+Build `examples/vite-pages` first, so its pages exist.
 
 - `pnpm dev`: Start the development server
 - `pnpm build`: Build the project

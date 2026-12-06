@@ -1,7 +1,10 @@
 import { tickerManifest } from "@nodecg-private/example-plugin-ticker";
 import { timeManifest } from "@nodecg-private/example-plugin-time";
-import { defineNamespace } from "@nodecg/core";
+import { pagesManifest } from "@nodecg-private/example-vite-pages";
+import { defineNamespace, definePages } from "@nodecg/core";
 import { Schema } from "effect";
+
+import { pages } from "../pages.gen.ts";
 
 export const showManifest = defineNamespace("show", {
 	replicant: {
@@ -16,5 +19,10 @@ export const showManifest = defineNamespace("show", {
 			permission: { read: { everyone: "allow" } },
 		},
 	},
-	children: { ticker: tickerManifest, time: timeManifest },
+	page: definePages(pages),
+	children: {
+		pages: pagesManifest,
+		ticker: tickerManifest,
+		time: timeManifest,
+	},
 });

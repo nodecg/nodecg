@@ -23,11 +23,12 @@ export const projects = await Promise.all(
 				otlpEndpoint: suite.config.collector
 					? `http://localhost:${await getPort()}`
 					: "",
+				dev: suite.config.dev,
 			})),
 		);
 		const proxy = Object.fromEntries(
 			backends.map((backend) => [
-				`/s/${backend.name}`,
+				`^/s/${backend.name}/`,
 				{ target: `http://localhost:${backend.port}`, ws: true },
 			]),
 		);

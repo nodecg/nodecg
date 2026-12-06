@@ -9,10 +9,12 @@
 		"@nodecg/core": "workspace:*",
 		"@nodecg/react": "workspace:*",
 		"@nodecg/server": "workspace:*",
+		"@nodecg/vite": "workspace:*",
 		"@types/express": "^5.0.6",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"@vitejs/plugin-react": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"effect": "catalog:",
@@ -23,6 +25,7 @@
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"srvx": "^1.0.8",
+		"vite": "catalog:",
 		"vitest": "catalog:",
 		"zod": "catalog:"
 	}

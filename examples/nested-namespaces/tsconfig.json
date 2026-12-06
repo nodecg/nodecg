@@ -1,4 +1,8 @@
 {
 	"include": [],
-	"references": [{ "path": "./src/client" }, { "path": "./src/server" }]
+	"references": [
+		{ "path": "./src/browser" },
+		{ "path": "./src/client" },
+		{ "path": "./src/server" }
+	]
 }

@@ -147,25 +147,6 @@
 								"strictEffectProvide": "off"
 							}
 						}
-					},
-					{
-						"include": ["**/examples/**/*.ts", "**/examples/**/*.tsx"],
-						"options": {
-							"diagnosticSeverity": {
-								"globalConsole": "off",
-								"globalConsoleInEffect": "off",
-								"globalDate": "off",
-								"globalDateInEffect": "off",
-								"globalFetch": "off",
-								"globalFetchInEffect": "off",
-								"globalRandom": "off",
-								"globalRandomInEffect": "off",
-								"globalTimers": "off",
-								"globalTimersInEffect": "off",
-								"processEnv": "off",
-								"processEnvInEffect": "off"
-							}
-						}
 					}
 				]
 			}

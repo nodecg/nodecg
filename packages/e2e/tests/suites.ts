@@ -6,6 +6,7 @@ export interface SuiteConfig {
 	readonly runtime?: ReadonlyArray<"node" | "browser">;
 	readonly superadmins?: ReadonlyArray<string>;
 	readonly collector?: boolean;
+	readonly dev?: boolean;
 }
 
 export interface Suite {
@@ -39,6 +40,7 @@ export const scanSuites = async (): Promise<ReadonlyArray<Suite>> => {
 					runtime: ["browser"],
 					superadmins: [],
 					collector: false,
+					dev: false,
 					...module.default,
 				},
 			};

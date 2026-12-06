@@ -1,0 +1,44 @@
+import { loadNamespace } from "@nodecg/client";
+import { assert, expect, onTestFinished, test, vi } from "vitest";
+
+import { suiteBase } from "../../src/client/suite-base.ts";
+import { parentManifest } from "./manifest.ts";
+
+const base = suiteBase("vite-pages");
+
+const framePage = (url: string) => {
+	const frame = document.createElement("iframe");
+	frame.src = url;
+	document.body.append(frame);
+	onTestFinished(() => frame.remove());
+	return frame;
+};
+
+test("the parent loads a child's component page", async () => {
+	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	onTestFinished(root.dispose);
+	const { pages } = root.children;
+
+	const frame = framePage(pages.page.dashboard.panel.url);
+
+	await vi.waitFor(() =>
+		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Panel",
+		),
+	);
+});
+
+test("the parent loads a child's HTML page", async () => {
+	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	onTestFinished(root.dispose);
+	const { pages } = root.children;
+
+	const frame = framePage(pages.page.graphics.banner.url);
+
+	await vi.waitFor(() => {
+		const text = frame.contentDocument?.querySelector("p");
+		assert(text);
+		expect(text.textContent).toBe("Banner");
+		expect(getComputedStyle(text).color).toBe("rgb(0, 128, 0)");
+	});
+});

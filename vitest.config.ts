@@ -8,6 +8,7 @@ const NODE_TESTS = [
 	"packages/core",
 	"packages/client",
 	"packages/server",
+	"packages/vite",
 ];
 const BROWSER_TESTS = [
 	"packages/internal",

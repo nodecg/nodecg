@@ -1,0 +1,35 @@
+{
+	"name": "@nodecg/vite",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nodecg/nodecg.git",
+		"directory": "packages/vite"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"exports": {
+		".": "./src/_export.ts",
+		"./react": "./src/react/_export.ts"
+	},
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.js",
+			"./react": "./dist/react.js"
+		}
+	},
+	"dependencies": {
+		"@nodecg/internal": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	},
+	"peerDependencies": {
+		"vite": "catalog:"
+	}
+}

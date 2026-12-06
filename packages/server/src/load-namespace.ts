@@ -25,6 +25,7 @@ import {
 	Array,
 	ConfigProvider,
 	Effect,
+	Equal,
 	Exit,
 	Formatter,
 	HashMap,
@@ -37,6 +38,7 @@ import {
 	Schema,
 	Scope,
 	Stream,
+	Struct,
 } from "effect";
 import { HttpRouter, UrlParams } from "effect/http";
 import { Reactivity } from "effect/reactivity";
@@ -387,17 +389,25 @@ export const loadNamespaceEffect = Effect.fn(
 					};
 				});
 
+			const rootPath: NamespacePath = root.manifest.shared
+				? sharedNamespacePath(root.manifest.namespace)
+				: [root.manifest.namespace];
 			const {
 				handles: { loaded },
 				prepared,
-			} = yield* loadTree(
-				root,
-				root.manifest.shared
-					? sharedNamespacePath(root.manifest.namespace)
-					: [root.manifest.namespace],
-			);
+			} = yield* loadTree(root, rootPath);
+
+			// Run Vite for the root only
 			const registry = HashMap.fromIterable(
-				prepared.map(({ namespace, registered }) => [namespace, registered]),
+				prepared.map(({ namespace, registered }) => [
+					namespace,
+					Equal.equals(namespace, rootPath)
+						? registered
+						: Struct.evolve(registered, {
+								frontend: (frontend) =>
+									frontend && Struct.omit(frontend, ["vite"]),
+							}),
+				]),
 			);
 			const roleLinks = normalizeRoleLinks(
 				prepared.map(({ roleLinks }) => roleLinks),
