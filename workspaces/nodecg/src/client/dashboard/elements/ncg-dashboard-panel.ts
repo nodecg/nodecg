@@ -112,6 +112,34 @@ export class NcgDashboardPanel extends Polymer.PolymerElement {
 				transform: translateX(0%);
 			}
 
+			/* A plain anchor is more reliable than a button inside an anchor. */
+			#openStandalone {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 40px;
+				height: 40px;
+				border-radius: 50%;
+				color: inherit;
+				text-decoration: none;
+				-webkit-tap-highlight-color: transparent;
+			}
+
+			#openStandalone:active {
+				background: rgba(255, 255, 255, .16);
+			}
+
+			/* Touch devices have no hover, so keep the panel actions visible. */
+			@media (hover: none), (pointer: coarse) {
+				#buttons {
+					transform: translateX(0%);
+				}
+
+				#more {
+					display: none;
+				}
+			}
+
 			#dragHandle {
 				cursor: -webkit-grab;
 				cursor: -moz-grab;
@@ -166,8 +194,8 @@ export class NcgDashboardPanel extends Polymer.PolymerElement {
 			<div id="buttonsContainer">
 				<iron-icon id="more" icon="chevron-left"></iron-icon>
 				<div id="buttons">
-					<a href="[[standaloneUrl]]" target="_blank">
-						<paper-icon-button id="openStandalone" icon="open-in-new"></paper-icon-button>
+					<a id="openStandalone" href="[[standaloneUrl]]" target="_blank" title="Open standalone" aria-label="Open standalone" on-click="_syncStandaloneUrl">
+						<iron-icon icon="open-in-new"></iron-icon>
 					</a>
 
 					<paper-icon-button id="expandBtn" on-click="toggleCollapse" icon="unfold-less" hidden="[[fullbleed]]"></paper-icon-button>
@@ -225,6 +253,9 @@ export class NcgDashboardPanel extends Polymer.PolymerElement {
 				type: Boolean,
 				reflectToAttribute: true,
 			},
+			standaloneUrl: {
+				type: String,
+			},
 		};
 	}
 
@@ -277,8 +308,16 @@ export class NcgDashboardPanel extends Polymer.PolymerElement {
 	override connectedCallback(): void {
 		super.connectedCallback();
 
-		const { src } = this.querySelector("iframe")!;
-		this.standaloneUrl = `${src}?standalone=true`;
+		this._syncStandaloneUrl();
+	}
+
+	_syncStandaloneUrl() {
+		const iframe = this.querySelector("iframe");
+		const src = iframe && (iframe.src || iframe.getAttribute("src"));
+		if (!src) return;
+		this.standaloneUrl = `${src}${src.includes("?") ? "&" : "?"}standalone=true`;
+		const link = this.$.openStandalone as HTMLAnchorElement | undefined;
+		if (link) link.setAttribute("href", this.standaloneUrl);
 	}
 
 	toggleCollapse() {

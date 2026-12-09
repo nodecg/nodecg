@@ -62,8 +62,27 @@ export function injectScripts(
 				// Load the API
 				scripts.push('<script src="/api.js"></script>');
 			} else {
-				// Panels and dialogs can grab the API from the dashboard
-				scripts.push("<script>window.NodeCG = window.top.NodeCG</script>");
+				// Panels and dialogs can grab the API from the dashboard, but only
+				// while they are actually embedded in it. If the page is opened
+				// directly (a link in a new tab, a popped-out panel, ...) then
+				// window.top is the page itself and window.top.NodeCG is undefined,
+				// which breaks the bundle's scripts before they can wire anything up.
+				// Reload those pages in standalone mode so the API and socket are
+				// injected instead.
+				scripts.push(
+					`<script>(function () {
+	if (window.top !== window) {
+		window.NodeCG = window.top.NodeCG;
+		return;
+	}
+	const params = new URLSearchParams(location.search);
+	const standaloneParam = params.get("standalone");
+	if (!standaloneParam || standaloneParam === "false") {
+		params.set("standalone", "true");
+		location.replace(location.pathname + "?" + params.toString() + location.hash);
+	}
+})();</script>`,
+				);
 			}
 
 			// Both panels and dialogs need the main default styles
@@ -75,8 +94,11 @@ export function injectScripts(
 				// Load the socket
 				scripts.push('<script src="/socket.js"></script>');
 			} else {
-				// They both also need to reference the dashboard window's socket, rather than make their own
-				scripts.push("<script>window.socket = window.top.socket;</script>");
+				// They both also need to reference the dashboard window's socket
+				// rather than make their own, but only while actually embedded.
+				scripts.push(
+					"<script>(function () { if (window.top !== window) { window.socket = window.top.socket; } })();</script>",
+				);
 			}
 
 			// Panels need the default panel styles and the dialog_opener.

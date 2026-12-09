@@ -250,8 +250,13 @@ class NcgWorkspace extends Polymer.PolymerElement {
 			// Make element draggable with Draggabilly
 			const draggie = new Draggabilly(itemElem);
 
-			// Manually set the handle because we can't just use a CSS selector due to ShadowDOM
+			// Draggabilly binds its start events to the whole element during construction,
+			// so rebind them to the shadow-DOM drag handle. Otherwise every touch in the
+			// panel is preventDefault()ed, which cancels clicks on iOS (the header action
+			// buttons never fire).
+			draggie.unbindHandles();
 			draggie.handles = [itemElem.$.dragHandle];
+			draggie.bindHandles();
 
 			// Bind Draggabilly events to Packery
 			packery.bindDraggabillyEvents(draggie);
