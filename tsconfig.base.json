@@ -144,6 +144,7 @@
 							"diagnosticSeverity": {
 								"globalFetch": "off",
 								"nodeBuiltinImport": "off",
+								"processEnv": "off",
 								"strictEffectProvide": "off"
 							}
 						}

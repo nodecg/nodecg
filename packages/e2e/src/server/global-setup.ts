@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { OperatingSystemService } from "@nodecg/server";
 import {
 	Cause,
-	Config,
 	Duration,
 	Effect,
 	FiberSet,
@@ -35,6 +34,7 @@ const BackendSchema = Schema.Struct({
 	baseUrl: Schema.String,
 	otlpEndpoint: Schema.String,
 	dev: Schema.Boolean,
+	suiteDir: Schema.String,
 });
 export type Backend = typeof BackendSchema.Type;
 
@@ -43,6 +43,22 @@ export const decodeBackends = Schema.decodeUnknownSync(
 );
 
 const isRestartRequest = Schema.is(RestartRequest);
+
+const makeSuiteDir = Effect.fn(function* (backend: Backend) {
+	const fs = yield* FileSystem.FileSystem;
+	const path = yield* Path.Path;
+	yield* fs.remove(backend.suiteDir, { recursive: true, force: true });
+	yield* Effect.acquireRelease(
+		fs.copy(
+			path.join(path.dirname(backend.serverEntry), "src", "browser"),
+			path.join(backend.suiteDir, "src", "browser"),
+		),
+		() =>
+			fs
+				.remove(backend.suiteDir, { recursive: true })
+				.pipe(Effect.catchTag("PlatformError", Effect.die)),
+	);
+});
 
 const exited = (child: ChildProcess) =>
 	child.exitCode !== null || child.signalCode !== null;
@@ -66,7 +82,6 @@ class SuiteServerExited extends Schema.TaggedError<SuiteServerExited>()(
 }
 
 const forkServer = Effect.fn(function* (backend: Backend, dataDir: string) {
-	const ci = yield* Config.String("CI").pipe(Config.withDefault(""));
 	return yield* Effect.callback<
 		ChildProcess,
 		SuiteServerExited,
@@ -80,7 +95,7 @@ const forkServer = Effect.fn(function* (backend: Backend, dataDir: string) {
 				NODECG_SUPERADMINS: backend.superadmins,
 				OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
 				NODECG_DEV: String(backend.dev),
-				CI: ci,
+				E2E_SUITE_DIR: backend.suiteDir,
 			},
 			stdio: ["ignore", "inherit", "inherit", "ipc"],
 		});
@@ -152,6 +167,9 @@ export default async function setup(project: TestProject) {
 				(backend) =>
 					Effect.gen(function* () {
 						const dataDir = path.join(dataRoot, backend.name);
+						if (backend.dev) {
+							yield* makeSuiteDir(backend);
+						}
 						const child = yield* Effect.acquireRelease(
 							Effect.gen(function* () {
 								const forked = yield* forkServer(backend, dataDir);

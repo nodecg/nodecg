@@ -1,8 +1,16 @@
+import path from "node:path";
+
 import { playwright } from "@vitest/browser-playwright";
 import getPort from "get-port";
 import { defineProject } from "vitest/config";
 
-import { navigate, restartServer } from "./src/server/browser-commands.ts";
+import {
+	navigate,
+	readSuiteFile,
+	removeSuiteFile,
+	restartServer,
+	writeSuiteFile,
+} from "./src/server/browser-commands.ts";
 import type { Backend } from "./src/server/global-setup.ts";
 import { scanSuites } from "./tests/suites.ts";
 
@@ -24,6 +32,9 @@ export const projects = await Promise.all(
 					? `http://localhost:${await getPort()}`
 					: "",
 				dev: suite.config.dev,
+				suiteDir: suite.config.dev
+					? path.join(import.meta.dirname, ".temp", `${suite.name}-${browser}`)
+					: suite.dir,
 			})),
 		);
 		const proxy = Object.fromEntries(
@@ -47,7 +58,13 @@ export const projects = await Promise.all(
 					headless: true,
 					instances: [{ browser, globalSetup: "./src/server/global-setup.ts" }],
 					screenshotFailures: false,
-					commands: { navigate, restartServer },
+					commands: {
+						navigate,
+						restartServer,
+						readSuiteFile,
+						writeSuiteFile,
+						removeSuiteFile,
+					},
 				},
 			},
 		});
