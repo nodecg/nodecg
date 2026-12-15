@@ -404,7 +404,7 @@ For datasets too large to keep in memory. Unlike Replicant, which is mirrored in
 
 ### ✅ Custom routes
 
-- A namespace can declare custom HTTP routes, served under `/namespaces/{path}/custom/{name}/`
+- A namespace can declare custom HTTP routes, served under `/custom/namespaces/{path}/{name}/`
   ```ts
   const scoreboard = defineNamespace("scoreboard", {
     customRoute: {

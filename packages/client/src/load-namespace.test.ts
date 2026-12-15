@@ -1147,7 +1147,7 @@ describe("customRoute", () => {
 			const loaded = yield* loadNamespaceEffect(routeManifest);
 
 			expect(loaded.customRoute.upload.url).toBe(
-				"/namespaces/root/custom/upload",
+				"/custom/namespaces/root/upload",
 			);
 		}),
 	);
@@ -1160,7 +1160,7 @@ describe("customRoute", () => {
 			});
 
 			expect(loaded.customRoute.upload.url).toBe(
-				"https://example.com/foo/namespaces/root/custom/upload",
+				"https://example.com/foo/custom/namespaces/root/upload",
 			);
 		}),
 	);

@@ -97,7 +97,7 @@ const namespaces = Layer.effect(
 
 const test = testLayer(Layer.merge(services, namespaces));
 
-const routeUrl = (name: string) => `http://x/namespaces/show/custom/${name}`;
+const routeUrl = (name: string) => `http://x/custom/namespaces/show/${name}`;
 
 const operatorRole = Role.make({
 	namespace: ["show"],

@@ -5,7 +5,7 @@ import { suiteBase } from "../../src/client/suite-base.ts";
 import { customRouteManifest } from "./manifest.ts";
 
 const base = suiteBase("custom-route");
-const routeBase = `${base}/namespaces/e2e-custom-route/custom`;
+const routeBase = `${base}/custom/namespaces/e2e-custom-route`;
 
 describe("custom routes", () => {
 	test("an upload reaches the handler", async () => {

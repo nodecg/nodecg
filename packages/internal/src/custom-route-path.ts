@@ -14,5 +14,5 @@ export const customRoutePath = Effect.fnUntraced(function* (
 	const segment = yield* encodeNamespacePath(namespace).pipe(
 		Effect.catchTag("SchemaError", Effect.die),
 	);
-	return `/namespaces/${segment}/custom/${encodeURIComponent(name)}` as const;
+	return `/custom/namespaces/${segment}/${encodeURIComponent(name)}` as const;
 });
