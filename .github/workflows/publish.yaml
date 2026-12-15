@@ -31,7 +31,7 @@ jobs:
           if [ -f .changeset/pre.json ]; then
             tag="$(jq -r .tag .changeset/pre.json)"
           fi
-          pnpm publish -r --tag "$tag" --provenance --report-summary --publish-branch "$GITHUB_REF_NAME"
+          pnpm publish -r --tag "$tag" --access public --provenance --report-summary --publish-branch "$GITHUB_REF_NAME"
       - env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/create-release.ts

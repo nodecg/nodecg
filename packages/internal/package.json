@@ -17,6 +17,8 @@
 		"./utils": "./src/utils/_exports.ts"
 	},
 	"publishConfig": {
+		"access": "public",
+		"provenance": true,
 		"exports": {
 			".": "./dist/index.js",
 			"./occ": "./dist/occ.js",

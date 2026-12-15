@@ -1,6 +1,6 @@
 {
 	"name": "@nodecg/vite",
-	"version": "0.0.0",
+	"version": "0.0.1-alpha.0",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -16,6 +16,8 @@
 		"./react": "./src/react/_export.ts"
 	},
 	"publishConfig": {
+		"access": "public",
+		"provenance": true,
 		"exports": {
 			".": "./dist/index.js",
 			"./react": "./dist/react.js"

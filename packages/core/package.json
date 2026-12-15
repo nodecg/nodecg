@@ -15,6 +15,8 @@
 		".": "./src/_exports.ts"
 	},
 	"publishConfig": {
+		"access": "public",
+		"provenance": true,
 		"exports": {
 			".": "./dist/_exports.js"
 		}
