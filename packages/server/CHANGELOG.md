@@ -1,5 +1,13 @@
 # @nodecg/server
 
+## 3.0.0-alpha.3
+
+### Patch Changes
+
+- Add end-to-end typed page declarations in manifest ([7694624](https://github.com/nodecg/nodecg/commit/76946246951b9d9a68403b181c98562d002ffedf))
+- allow setting namespace to be shared across the instance ([604d77a](https://github.com/nodecg/nodecg/commit/604d77a1b0fada919a847c02a33c1f8fdc2ebb3e))
+- Allow specifying vite config file instead of root ([81fb22e](https://github.com/nodecg/nodecg/commit/81fb22ef04022413a1112711983507a194354ed5))
+
 ## 3.0.0-alpha.2
 
 ### Patch Changes
