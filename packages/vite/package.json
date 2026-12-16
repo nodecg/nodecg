@@ -16,12 +16,12 @@
 		"./react": "./src/react/_export.ts"
 	},
 	"publishConfig": {
-		"access": "public",
-		"provenance": true,
 		"exports": {
 			".": "./dist/index.js",
 			"./react": "./dist/react.js"
-		}
+		},
+		"access": "public",
+		"provenance": true
 	},
 	"dependencies": {
 		"@nodecg/internal": "workspace:*"

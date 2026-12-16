@@ -17,11 +17,11 @@
 		".": "./src/_export.ts"
 	},
 	"publishConfig": {
-		"access": "public",
-		"provenance": true,
 		"exports": {
 			".": "./dist/_export.js"
-		}
+		},
+		"access": "public",
+		"provenance": true
 	},
 	"scripts": {
 		"drizzle-generate": "drizzle-kit generate --dialect sqlite --schema src/services/database/drizzle-sqlite/tables.ts --out migrations/drizzle-sqlite && drizzle-kit generate --dialect postgresql --schema src/services/database/drizzle-pg/tables.ts --out migrations/drizzle-pg"

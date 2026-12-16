@@ -17,13 +17,13 @@
 		"./utils": "./src/utils/_exports.ts"
 	},
 	"publishConfig": {
-		"access": "public",
-		"provenance": true,
 		"exports": {
 			".": "./dist/index.js",
 			"./occ": "./dist/occ.js",
 			"./utils": "./dist/utils.js"
-		}
+		},
+		"access": "public",
+		"provenance": true
 	},
 	"dependencies": {
 		"@preact/signals-core": "catalog:",

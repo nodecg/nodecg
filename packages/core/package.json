@@ -15,11 +15,11 @@
 		".": "./src/_exports.ts"
 	},
 	"publishConfig": {
-		"access": "public",
-		"provenance": true,
 		"exports": {
 			".": "./dist/_exports.js"
-		}
+		},
+		"access": "public",
+		"provenance": true
 	},
 	"dependencies": {
 		"@hey-api/spec-types": "^0.2.0",
