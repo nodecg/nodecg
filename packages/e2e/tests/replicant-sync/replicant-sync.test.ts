@@ -370,7 +370,7 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 describe("namespace frontend serving", () => {
 	test("serves the namespace's index", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.fixture/`,
+			`${base}/namespaces/e2e-replicant-sync.fixture/`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("hello from the frontend");
@@ -378,22 +378,20 @@ describe("namespace frontend serving", () => {
 
 	test("serves a file under the namespace", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.fixture/app.js`,
+			`${base}/namespaces/e2e-replicant-sync.fixture/app.js`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("frontend module loaded");
 	});
 
 	test("404s for an unknown namespace", async () => {
-		const response = await fetch(
-			`${base}/frontend/namespaces/unknown/index.html`,
-		);
+		const response = await fetch(`${base}/namespaces/unknown/index.html`);
 		expect(response.status).toBe(404);
 	});
 
 	test("404s for a missing file in a known namespace", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.fixture/missing.js`,
+			`${base}/namespaces/e2e-replicant-sync.fixture/missing.js`,
 		);
 		expect(response.status).toBe(404);
 	});
@@ -402,7 +400,7 @@ describe("namespace frontend serving", () => {
 describe("spa frontend serving", () => {
 	test("serves the index", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.library/`,
+			`${base}/namespaces/e2e-replicant-sync.library/`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("spa shell");
@@ -410,7 +408,7 @@ describe("spa frontend serving", () => {
 
 	test("falls back to the index for a client-side route", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.library/some/route`,
+			`${base}/namespaces/e2e-replicant-sync.library/some/route`,
 			{ headers: { accept: "text/html" } },
 		);
 		expect(response.ok).toBe(true);
@@ -419,7 +417,7 @@ describe("spa frontend serving", () => {
 
 	test("404s for a missing file despite the fallback", async () => {
 		const response = await fetch(
-			`${base}/frontend/namespaces/e2e-replicant-sync.library/missing.js`,
+			`${base}/namespaces/e2e-replicant-sync.library/missing.js`,
 		);
 		expect(response.status).toBe(404);
 	});

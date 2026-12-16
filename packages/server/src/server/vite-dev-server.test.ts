@@ -43,7 +43,7 @@ const writeFrontend = Effect.gen(function* () {
 const startDevServer = Effect.fnUntraced(function* (path: string) {
 	const devServer = yield* buildViteServer({
 		path,
-		prefix: "/frontend/namespaces/ns",
+		prefix: "/namespaces/ns",
 		spa: false,
 	});
 	assert(Option.isSome(devServer));
@@ -86,7 +86,7 @@ describe("buildViteServer", () => {
 		Effect.gen(function* () {
 			const root = yield* writeFrontend;
 			const origin = yield* startDevServer(root);
-			const response = yield* request(origin, "/sub/frontend/namespaces/ns/");
+			const response = yield* request(origin, "/sub/namespaces/ns/");
 			expect(response.status).toBe(200);
 			expect(response.body).toContain("dev");
 		}),
@@ -97,10 +97,7 @@ describe("buildViteServer", () => {
 		Effect.gen(function* () {
 			const root = yield* writeFrontend;
 			const origin = yield* startDevServer(root);
-			const response = yield* request(
-				origin,
-				"/sub/frontend/namespaces/ns/app.js",
-			);
+			const response = yield* request(origin, "/sub/namespaces/ns/app.js");
 			expect(response.status).toBe(200);
 		}),
 	);
@@ -117,7 +114,7 @@ describe("buildViteServer", () => {
 				`export default { root: ${JSON.stringify(root)} };`,
 			);
 			const origin = yield* startDevServer(configFile);
-			const response = yield* request(origin, "/sub/frontend/namespaces/ns/");
+			const response = yield* request(origin, "/sub/namespaces/ns/");
 			expect(response.status).toBe(200);
 			expect(response.body).toContain("dev");
 		}),
@@ -130,7 +127,7 @@ describe("buildViteServer", () => {
 			const dir = yield* fs.makeTempDirectoryScoped();
 			const error = yield* buildViteServer({
 				path: `${dir}/missing`,
-				prefix: "/frontend/namespaces/ns",
+				prefix: "/namespaces/ns",
 				spa: false,
 			}).pipe(Effect.flip);
 			expect(error).toMatchObject({
@@ -161,7 +158,7 @@ describe("buildViteServer", () => {
 			};
 			const devServer = yield* buildViteServer({
 				path: "/fifo",
-				prefix: "/frontend/namespaces/ns",
+				prefix: "/namespaces/ns",
 				spa: false,
 			}).pipe(
 				Effect.provideService(

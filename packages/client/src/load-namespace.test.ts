@@ -1202,10 +1202,10 @@ describe("page", () => {
 			const handle = yield* loadNamespaceEffect(root);
 
 			expect(handle.page.graphics.overlay.url).toBe(
-				"/frontend/namespaces/root/graphics/overlay.html",
+				"/namespaces/root/graphics/overlay.html",
 			);
 			expect(handle.children.child.page.dashboard.panel.url).toBe(
-				"/frontend/namespaces/root.child/dashboard/panel.html",
+				"/namespaces/root.child/dashboard/panel.html",
 			);
 		}),
 	);
@@ -1218,10 +1218,10 @@ describe("page", () => {
 			});
 
 			expect(handle.page.graphics.overlay.url).toBe(
-				"https://example.com/foo/frontend/namespaces/root/graphics/overlay.html",
+				"https://example.com/foo/namespaces/root/graphics/overlay.html",
 			);
 			expect(handle.children.child.page.dashboard.panel.url).toBe(
-				"https://example.com/foo/frontend/namespaces/root.child/dashboard/panel.html",
+				"https://example.com/foo/namespaces/root.child/dashboard/panel.html",
 			);
 		}),
 	);

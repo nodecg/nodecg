@@ -10,4 +10,4 @@ Build `examples/vite-pages` first, so its pages exist.
 - `pnpm build`: Build the project
 - `pnpm start`: Start the production server
 
-Post a message on http://localhost:3000/frontend/namespaces/show/dashboard.html and watch it on http://localhost:3000/frontend/namespaces/show/graphics.html
+Post a message on http://localhost:3000/namespaces/show/dashboard.html and watch it on http://localhost:3000/namespaces/show/graphics.html

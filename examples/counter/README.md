@@ -8,4 +8,4 @@ This namespace loads a counter library as a child namespace and adds its own fie
 - `pnpm build`: Build the project
 - `pnpm start`: Start the production server
 
-Open http://localhost:3000/frontend/namespaces/counter-example/
+Open http://localhost:3000/namespaces/counter-example/

@@ -35,7 +35,7 @@ export const frontendRoutes = HttpRouter.use((router) =>
 			const segment = yield* encodeNamespacePath(path).pipe(
 				Effect.catchTag("SchemaError", Effect.die),
 			);
-			const prefix = `/frontend/namespaces/${segment}`;
+			const prefix = `/namespaces/${segment}`;
 			const spa = frontend.spa ?? false;
 			if (dev && typeof frontend.vite !== "undefined") {
 				const devServer = yield* buildViteServer({

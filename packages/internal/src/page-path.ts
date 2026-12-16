@@ -25,5 +25,5 @@ export const pagePath = Effect.fnUntraced(function* (
 	const segment = yield* encodeNamespacePath(namespace).pipe(
 		Effect.catchTag("SchemaError", Effect.die),
 	);
-	return `/frontend/namespaces/${segment}/${group}/${name}.html` as const;
+	return `/namespaces/${segment}/${group}/${name}.html` as const;
 });

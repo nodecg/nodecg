@@ -385,7 +385,7 @@ For datasets too large to keep in memory. Unlike Replicant, which is mirrored in
 
 ### ✅ Frontend serving
 
-- Each namespace serves its own frontend files from the same origin under `/frontend/namespaces/{path}/` with key path written with dots
+- Each namespace serves its own frontend files from the same origin under `/namespaces/{path}/` with key path written with dots
   - built static directory in production
   - optionally Vite dev server (HMR) for development
 - A namespace declares its dashboard and graphics pages, and a parent gets each page's URL from the loaded handle
@@ -399,7 +399,7 @@ For datasets too large to keep in memory. Unlike Replicant, which is mirrored in
   });
 
   // Client
-  root.children.scoreboard.page.graphics.overlay.url; // /frontend/namespaces/root.scoreboard/graphics/overlay.html
+  root.children.scoreboard.page.graphics.overlay.url; // /namespaces/root.scoreboard/graphics/overlay.html
   ```
 
 ### ✅ Custom routes

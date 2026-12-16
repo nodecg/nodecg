@@ -67,7 +67,7 @@ const serve = Effect.fn(function* (frontend: FrontendConfig) {
 		Effect.provideService(FetchHttpClient.Fetch, fetch),
 	);
 	return (pathname: string, headers?: Record<string, string>) =>
-		client.get(`http://x/frontend/namespaces/ns${pathname}`, { headers });
+		client.get(`http://x/namespaces/ns${pathname}`, { headers });
 });
 
 const html = { accept: "text/html" };
