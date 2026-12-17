@@ -46,12 +46,14 @@ test("hot-reloads a component edit", async () => {
 		baseUrl: suiteBase("vite-pages-dev"),
 	});
 	onTestFinished(root.dispose);
+	await commands.watchHotReloadClient();
 	const frame = framePage(root.page.dashboard.panel.url);
 	await vi.waitFor(() =>
 		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
 			"Panel",
 		),
 	);
+	await commands.waitHotReloadClient();
 	const panelDocument = frame.contentDocument;
 
 	const panelPath = "src/browser/dashboard/pages/panel.tsx";
@@ -92,12 +94,14 @@ test("hot-reloads a child's component edit", async () => {
 		baseUrl: suiteBase("vite-pages-dev"),
 	});
 	onTestFinished(root.dispose);
+	await commands.watchHotReloadClient();
 	const frame = framePage(root.children.child.page.dashboard.panel.url);
 	await vi.waitFor(() =>
 		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
 			"Child",
 		),
 	);
+	await commands.waitHotReloadClient();
 	const panelDocument = frame.contentDocument;
 
 	const panelPath = "src/browser/child/src/browser/dashboard/pages/panel.tsx";

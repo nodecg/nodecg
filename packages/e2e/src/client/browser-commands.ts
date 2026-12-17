@@ -9,5 +9,7 @@ declare module "vitest/internal/browser" {
 			content: string,
 		) => Promise<void>;
 		removeSuiteFile: (suite: string, file: string) => Promise<void>;
+		watchHotReloadClient: () => Promise<void>;
+		waitHotReloadClient: () => Promise<void>;
 	}
 }

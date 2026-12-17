@@ -1,7 +1,8 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Effect, Match, Schema } from "effect";
+import { Schema } from "effect";
+import type { Page, WebSocket } from "playwright";
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
 
 import { decodeBackends } from "./global-setup.ts";
@@ -61,50 +62,60 @@ export const removeSuiteFile: BrowserCommand<[suite: string, file: string]> = (
 	file,
 ) => rm(resolveSuiteFile(ctx, suite, file), { force: true });
 
-class UnknownSuite extends Schema.TaggedError<UnknownSuite>()("UnknownSuite", {
-	suite: Schema.String,
-}) {
-	override readonly message = `No server for suite "${this.suite}"`;
-}
+const hotReloadClients = new WeakMap<Page, Promise<void>>();
 
-class ServerRestartError extends Schema.TaggedError<ServerRestartError>()(
-	"ServerRestartError",
-	{ suite: Schema.String, reason: Schema.String },
-) {
-	override readonly message = `Restarting the server for suite "${this.suite}" failed: ${this.reason}`;
-}
+export const watchHotReloadClient: BrowserCommand<[]> = ({ page }) => {
+	const { promise, resolve } = Promise.withResolvers<void>();
+	const onSocket = (socket: WebSocket) =>
+		socket.on("framesent", ({ payload }) => {
+			if (payload.includes("vite:client-connected")) {
+				page.off("websocket", onSocket);
+				resolve();
+			}
+		});
+	page.on("websocket", onSocket);
+	hotReloadClients.set(page, promise);
+};
+
+export const waitHotReloadClient: BrowserCommand<[]> = ({ page }) => {
+	const client = hotReloadClients.get(page);
+	if (typeof client === "undefined") {
+		throw new Error(
+			"No hot-reload client is watched, call watchHotReloadClient first",
+		);
+	}
+	return client;
+};
 
 const isRestartReply = Schema.is(RestartReply);
 
-export const restartServer: BrowserCommand<[suite: string]> = (ctx, suite) =>
-	Effect.runPromise(
-		Effect.gen(function* () {
-			const backend = decodeBackends(
-				ctx.project.config.env["E2E_BACKENDS"],
-			).find(({ name }) => name === suite);
-			if (typeof backend === "undefined") {
-				return yield* UnknownSuite.make({ suite });
-			}
-			const channel = yield* Effect.acquireRelease(
-				Effect.sync(() => new BroadcastChannel(restartChannelName)),
-				(channel) => Effect.sync(() => channel.close()),
-			);
-			const reply = yield* Effect.callback<typeof RestartReply.Type>(
-				(resume) => {
-					channel.onmessage = ({ data }) => {
-						if (isRestartReply(data) && data.port === backend.port) {
-							resume(Effect.succeed(data));
-						}
-					};
-					channel.postMessage(RestartRequest.make({ port: backend.port }));
-				},
-			);
-			yield* Match.value(reply).pipe(
-				Match.tag("Restarted", () => Effect.void),
-				Match.tag("RestartError", ({ message }) =>
-					Effect.fail(ServerRestartError.make({ suite, reason: message })),
-				),
-				Match.exhaustive,
-			);
-		}).pipe(Effect.scoped),
+export const restartServer: BrowserCommand<[suite: string]> = async (
+	ctx,
+	suite,
+) => {
+	const backend = decodeBackends(ctx.project.config.env["E2E_BACKENDS"]).find(
+		({ name }) => name === suite,
 	);
+	if (typeof backend === "undefined") {
+		throw new Error(`No server for suite "${suite}"`);
+	}
+	const channel = new BroadcastChannel(restartChannelName);
+	try {
+		const { promise, resolve } =
+			Promise.withResolvers<typeof RestartReply.Type>();
+		channel.onmessage = ({ data }) => {
+			if (isRestartReply(data) && data.port === backend.port) {
+				resolve(data);
+			}
+		};
+		channel.postMessage(RestartRequest.make({ port: backend.port }));
+		const reply = await promise;
+		if (reply._tag === "RestartError") {
+			throw new Error(
+				`Restarting the server for suite "${suite}" failed: ${reply.message}`,
+			);
+		}
+	} finally {
+		channel.close();
+	}
+};

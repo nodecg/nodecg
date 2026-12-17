@@ -9,6 +9,8 @@ import {
 	readSuiteFile,
 	removeSuiteFile,
 	restartServer,
+	waitHotReloadClient,
+	watchHotReloadClient,
 	writeSuiteFile,
 } from "./src/server/browser-commands.ts";
 import type { Backend } from "./src/server/global-setup.ts";
@@ -64,6 +66,8 @@ export const projects = await Promise.all(
 						readSuiteFile,
 						writeSuiteFile,
 						removeSuiteFile,
+						watchHotReloadClient,
+						waitHotReloadClient,
 					},
 				},
 			},
