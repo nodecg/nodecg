@@ -1,5 +1,13 @@
 # @nodecg/server
 
+## 3.0.0-alpha.4
+
+### Patch Changes
+
+- Run local children namespace Vite dev server ([183813c](https://github.com/nodecg/nodecg/commit/183813c70a528f2aaa459ecb0f1de0282d7865f4))
+- Move custom routes under `/custom/namespaces` ([9eeb418](https://github.com/nodecg/nodecg/commit/9eeb418f525b05215f90844650b67ef5effbc225))
+- Serve namespace frontends under `/namespaces` ([95fff9d](https://github.com/nodecg/nodecg/commit/95fff9da7c700132eebf94328c8aa1fdcea74da2))
+
 ## 3.0.0-alpha.3
 
 ### Patch Changes
