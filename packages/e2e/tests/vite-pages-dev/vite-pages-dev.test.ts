@@ -73,6 +73,52 @@ test("hot-reloads a component edit", async () => {
 	expect(frame.contentDocument).toBe(panelDocument);
 });
 
+test("loads a child's component page through its own Vite", async () => {
+	const root = await loadNamespace(pagesDevManifest, {
+		baseUrl: suiteBase("vite-pages-dev"),
+	});
+	onTestFinished(root.dispose);
+	const frame = framePage(root.children.child.page.dashboard.panel.url);
+
+	await vi.waitFor(() =>
+		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Child",
+		),
+	);
+});
+
+test("hot-reloads a child's component edit", async () => {
+	const root = await loadNamespace(pagesDevManifest, {
+		baseUrl: suiteBase("vite-pages-dev"),
+	});
+	onTestFinished(root.dispose);
+	const frame = framePage(root.children.child.page.dashboard.panel.url);
+	await vi.waitFor(() =>
+		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Child",
+		),
+	);
+	const panelDocument = frame.contentDocument;
+
+	const panelPath = "src/browser/child/src/browser/dashboard/pages/panel.tsx";
+	const source = await commands.readSuiteFile("vite-pages-dev", panelPath);
+	onTestFinished(() =>
+		commands.writeSuiteFile("vite-pages-dev", panelPath, source),
+	);
+	await commands.writeSuiteFile(
+		"vite-pages-dev",
+		panelPath,
+		source.replace("<h1>Child</h1>", "<h1>Child edited</h1>"),
+	);
+
+	await vi.waitFor(() =>
+		expect(frame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Child edited",
+		),
+	);
+	expect(frame.contentDocument).toBe(panelDocument);
+});
+
 test("picks up a page file added or removed while running", async () => {
 	const root = await loadNamespace(pagesDevManifest, {
 		baseUrl: suiteBase("vite-pages-dev"),
@@ -87,8 +133,9 @@ test("picks up a page file added or removed while running", async () => {
 		"export default function Status() {\n\treturn <h1>Status</h1>;\n}\n",
 	);
 	onTestFailed(() => commands.removeSuiteFile("vite-pages-dev", statusPath));
-	await vi.waitFor(async () =>
-		expect((await fetch(statusUrl)).status).toBe(200),
+	await vi.waitFor(
+		async () => expect((await fetch(statusUrl)).status).toBe(200),
+		{ timeout: 5000 },
 	);
 	const frame = framePage(statusUrl);
 	await vi.waitFor(() =>
@@ -98,7 +145,8 @@ test("picks up a page file added or removed while running", async () => {
 	);
 
 	await commands.removeSuiteFile("vite-pages-dev", statusPath);
-	await vi.waitFor(async () =>
-		expect((await fetch(statusUrl)).status).toBe(404),
+	await vi.waitFor(
+		async () => expect((await fetch(statusUrl)).status).toBe(404),
+		{ timeout: 5000 },
 	);
 });

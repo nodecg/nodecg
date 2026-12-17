@@ -42,6 +42,9 @@ catalogs:
     effect:
       specifier: 4.1.2
       version: 4.1.2
+    get-port:
+      specifier: ^7.2.0
+      version: 7.2.0
     oauth2-mock-server:
       specifier: ^9.1.0
       version: 9.1.0
@@ -459,7 +462,7 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       get-port:
-        specifier: ^7.2.0
+        specifier: 'catalog:'
         version: 7.2.0
       hono:
         specifier: ^4.13.16
@@ -580,6 +583,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.2
+      get-port:
+        specifier: 'catalog:'
+        version: 7.2.0
       openid-client:
         specifier: ^6.8.4
         version: 6.8.4

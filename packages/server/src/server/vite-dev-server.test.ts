@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodePath from "@effect/platform-node/NodePath";
 import { testLayer } from "@nodecg-private/test-utils";
 import {
 	ByteSize,
@@ -12,6 +13,7 @@ import {
 	Option,
 } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import getPort from "get-port";
 import { assert, describe, expect } from "vitest";
 
 import { UrlPath } from "./url-path.ts";
@@ -20,6 +22,7 @@ import { buildViteServer } from "./vite-dev-server.ts";
 const test = testLayer(
 	Layer.mergeAll(
 		NodeFileSystem.layer,
+		NodePath.layer,
 		UrlPath.layer,
 		FetchHttpClient.layer,
 		ConfigProvider.layer(
@@ -45,6 +48,7 @@ const startDevServer = Effect.fnUntraced(function* (path: string) {
 		path,
 		prefix: "/namespaces/ns",
 		spa: false,
+		hmrPort: yield* Effect.promise(() => getPort()),
 	});
 	assert(Option.isSome(devServer));
 	const server = yield* Effect.acquireRelease(
@@ -121,6 +125,28 @@ describe("buildViteServer", () => {
 	);
 
 	test(
+		"keeps the hot reload port a config file sets",
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const root = yield* writeFrontend;
+			const port = yield* Effect.promise(() => getPort());
+			const configFile = `${root}/vite.config.mjs`;
+			yield* fs.writeFileString(
+				configFile,
+				`export default { root: ${JSON.stringify(root)}, server: { ws: { port: ${port} } } };`,
+			);
+			const devServer = yield* buildViteServer({
+				path: configFile,
+				prefix: "/frontend/namespaces/ns",
+				spa: false,
+				hmrPort: yield* Effect.promise(() => getPort()),
+			});
+			assert(Option.isSome(devServer));
+			expect(devServer.value.config.server.ws).toMatchObject({ port });
+		}),
+	);
+
+	test(
 		"fails when the path does not exist",
 		Effect.gen(function* () {
 			const fs = yield* FileSystem.FileSystem;
@@ -129,6 +155,7 @@ describe("buildViteServer", () => {
 				path: `${dir}/missing`,
 				prefix: "/namespaces/ns",
 				spa: false,
+				hmrPort: 24789,
 			}).pipe(Effect.flip);
 			expect(error).toMatchObject({
 				_tag: "PlatformError",
@@ -160,6 +187,7 @@ describe("buildViteServer", () => {
 				path: "/fifo",
 				prefix: "/namespaces/ns",
 				spa: false,
+				hmrPort: 24789,
 			}).pipe(
 				Effect.provideService(
 					FileSystem.FileSystem,

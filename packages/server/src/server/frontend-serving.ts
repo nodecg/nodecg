@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { formatNamespacePath, NamespacePathFromString } from "@nodecg/internal";
-import { Effect, Option, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 
 import { NamespaceRegistryService } from "../namespace-registry.ts";
@@ -24,6 +24,19 @@ const coerceToPath = (url: string | URL) => {
 	return url;
 };
 
+const isThirdPartyPath = Effect.fn(function* (path: string) {
+	const fs = yield* FileSystem.FileSystem;
+	const { normalize, sep } = yield* Path.Path;
+	const realPath = yield* fs
+		.realPath(path)
+		.pipe(
+			Effect.catchReason("PlatformError", "NotFound", () =>
+				Effect.succeed(normalize(path)),
+			),
+		);
+	return realPath.split(sep).includes("node_modules");
+});
+
 export const frontendRoutes = HttpRouter.use((router) =>
 	Effect.gen(function* () {
 		const registry = yield* NamespaceRegistryService;
@@ -37,11 +50,23 @@ export const frontendRoutes = HttpRouter.use((router) =>
 			);
 			const prefix = `/namespaces/${segment}`;
 			const spa = frontend.spa ?? false;
-			if (dev && typeof frontend.vite !== "undefined") {
+			const vitePath =
+				dev && typeof frontend.vite !== "undefined"
+					? Option.some(coerceToPath(frontend.vite))
+					: Option.none();
+			const isThirdParty =
+				Option.isSome(vitePath) && (yield* isThirdPartyPath(vitePath.value));
+			if (Option.isSome(vitePath) && !isThirdParty) {
+				const { default: getPort, portNumbers } = yield* Effect.promise(
+					() => import("get-port"),
+				);
 				const devServer = yield* buildViteServer({
-					path: coerceToPath(frontend.vite),
+					path: vitePath.value,
 					prefix,
 					spa,
+					hmrPort: yield* Effect.promise(() =>
+						getPort({ port: portNumbers(24789, 65535) }),
+					),
 				});
 				if (Option.isNone(devServer)) {
 					continue;

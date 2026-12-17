@@ -1,6 +1,13 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { testLayer } from "@nodecg-private/test-utils";
-import { Effect, FileSystem, HashMap, Layer, Path } from "effect";
+import {
+	ConfigProvider,
+	Effect,
+	FileSystem,
+	HashMap,
+	Layer,
+	Path,
+} from "effect";
 import {
 	FetchHttpClient,
 	HttpClient,
@@ -202,4 +209,37 @@ describe("frontendRoutes", () => {
 			}),
 		);
 	});
+
+	test(
+		"serves the dir of a package installed under node_modules",
+		Effect.gen(function* () {
+			const fs = yield* FileSystem.FileSystem;
+			const path = yield* Path.Path;
+			const { root, first } = yield* fixtures;
+			const vite = path.join(root, "node_modules", "lib");
+			yield* fs.makeDirectory(vite, { recursive: true });
+			yield* fs.writeFileString(path.join(vite, "index.html"), "lib index");
+			const get = yield* serve({ dir: [first], vite });
+			expect(yield* (yield* get("/")).text).toBe("first index");
+		}).pipe(
+			Effect.provide(
+				ConfigProvider.layer(ConfigProvider.fromEnvRecord({ DEV: "true" })),
+			),
+		),
+	);
+
+	test(
+		"serves the dir of a package installed without its Vite config",
+		Effect.gen(function* () {
+			const path = yield* Path.Path;
+			const { root, first } = yield* fixtures;
+			const vite = path.join(root, "node_modules", "lib", "vite.config.ts");
+			const get = yield* serve({ dir: [first], vite });
+			expect(yield* (yield* get("/")).text).toBe("first index");
+		}).pipe(
+			Effect.provide(
+				ConfigProvider.layer(ConfigProvider.fromEnvRecord({ DEV: "true" })),
+			),
+		),
+	);
 });
