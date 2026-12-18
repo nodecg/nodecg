@@ -320,6 +320,9 @@ importers:
       '@nodecg/client':
         specifier: workspace:*
         version: link:../client
+      '@nodecg/core':
+        specifier: workspace:*
+        version: link:../core
       '@nodecg/internal':
         specifier: workspace:*
         version: link:../internal
@@ -327,6 +330,9 @@ importers:
         specifier: 'catalog:'
         version: 4.1.2
     devDependencies:
+      '@nodecg-private/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
       vitest:
         specifier: 'catalog:'
         version: 5.0.0(@types/node@24.13.3)(@vitest/browser-playwright@5.0.0)(@vitest/ui@5.0.0)(vite@8.4.1(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
@@ -1752,6 +1758,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:

@@ -23,10 +23,12 @@
 	},
 	"dependencies": {
 		"@nodecg/client": "workspace:*",
+		"@nodecg/core": "workspace:*",
 		"@nodecg/internal": "workspace:*",
 		"effect": "catalog:"
 	},
 	"devDependencies": {
+		"@nodecg-private/test-utils": "workspace:*",
 		"vitest": "catalog:"
 	}
 }

@@ -15,7 +15,7 @@ import {
 	customRoutePath,
 	type FileSafeName,
 	formatField,
-	type NamespacePath,
+	NamespacePath,
 	type PageGroup,
 	pagePath,
 	sharedNamespacePath,
@@ -558,7 +558,7 @@ const buildFields = <
 		),
 	);
 
-type TreeManifest<
+export type TreeManifest<
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
 	Pages extends WidestPages,
@@ -627,11 +627,24 @@ interface LoadedNamespaceLambda extends HKT.TypeLambda {
 	>;
 }
 
+export class InvalidNamespacePath extends Schema.TaggedError<InvalidNamespacePath>()(
+	"InvalidNamespacePath",
+	{ namespacePath: Schema.Array(Schema.String) },
+) {
+	override readonly message = `${JSON.stringify(this.namespacePath)} is not a namespace path`;
+}
+
+const decodeNamespacePath = Schema.decodeEffect(NamespacePath);
+
 const loadTree = Effect.fn("loadNamespace")(function* <
 	S extends WidestNamespaceFields,
 	CustomRoutes extends WidestCustomRoutes,
 	Pages extends WidestPages,
->(manifest: TreeManifest<S, CustomRoutes, Pages>, baseUrl: string | undefined) {
+>(
+	manifest: TreeManifest<S, CustomRoutes, Pages>,
+	baseUrl: string | undefined,
+	namespacePath: NamespacePath | undefined,
+) {
 	const services = yield* Effect.context<never>().pipe(
 		Effect.map(Context.omit(Tracer.ParentSpan)),
 	);
@@ -706,9 +719,15 @@ const loadTree = Effect.fn("loadNamespace")(function* <
 
 	const root = yield* build(
 		manifest,
-		manifest.shared
-			? sharedNamespacePath(manifest.namespace)
-			: [manifest.namespace],
+		typeof namespacePath === "undefined"
+			? manifest.shared
+				? sharedNamespacePath(manifest.namespace)
+				: [manifest.namespace]
+			: yield* decodeNamespacePath(namespacePath).pipe(
+					Effect.catchTag("SchemaError", () =>
+						Effect.fail(InvalidNamespacePath.make({ namespacePath })),
+					),
+				),
 	);
 	const auth = yield* makeAuthClient(baseUrl);
 	return { root, auth };
@@ -720,13 +739,16 @@ export const loadNamespaceEffect = Effect.fnUntraced(function* <
 	Pages extends WidestPages,
 >(
 	manifest: TreeManifest<S, CustomRoutes, Pages>,
-	options?: { readonly baseUrl?: string },
+	options?: {
+		readonly baseUrl?: string;
+		readonly namespacePath?: NamespacePath;
+	},
 ) {
 	const telemetry = yield* Layer.build(otlpTelemetry(options?.baseUrl));
 	const {
 		root: { built },
 		auth,
-	} = yield* loadTree(manifest, options?.baseUrl).pipe(
+	} = yield* loadTree(manifest, options?.baseUrl, options?.namespacePath).pipe(
 		Effect.provide(telemetry),
 	);
 	return {
@@ -920,6 +942,7 @@ export async function loadNamespace<
 	manifest: TreeManifest<S, CustomRoutes, Pages>,
 	options?: {
 		baseUrl?: string;
+		namespacePath?: NamespacePath;
 		fieldTransport?:
 			| (() => FieldTransport)
 			| Effect.Effect<FieldTransport, never, never>;
@@ -954,7 +977,7 @@ export async function loadNamespace<
 	);
 
 	const { root, auth } = await runtime.runPromise(
-		loadTree(manifest, baseUrl).pipe(
+		loadTree(manifest, baseUrl, options?.namespacePath).pipe(
 			Scope.provide(runtime.scope),
 			Effect.onError(() => runtime.disposeEffect),
 		),

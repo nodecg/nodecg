@@ -20,13 +20,16 @@ await build({
 });
 
 const parent = implementNamespace(parentManifest, {
+	seedReplicant: { value: () => "Parent" },
+	frontend: { dir: [pagesDir] },
 	children: {
 		pages: implementNamespace(pagesManifest, {
+			seedReplicant: { value: () => "Child" },
 			frontend: { dir: [pagesDir] },
 		}),
 	},
 });
 
-const loaded = await loadNamespace(parent, { onReady: reportReady });
+const root = await loadNamespace(parent, { onReady: reportReady });
 
-loaded.start();
+root.start();

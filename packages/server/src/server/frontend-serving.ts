@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { formatNamespacePath, NamespacePathFromString } from "@nodecg/internal";
+import { formatNamespacePath, FrontendPathFromString } from "@nodecg/internal";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 
@@ -12,7 +12,7 @@ import {
 } from "./node-connect-middleware.ts";
 import { buildViteServer } from "./vite-dev-server.ts";
 
-const encodeNamespacePath = Schema.encodeEffect(NamespacePathFromString);
+const encodeFrontendPath = Schema.encodeEffect(FrontendPathFromString);
 
 const coerceToPath = (url: string | URL) => {
 	if (url instanceof URL) {
@@ -45,10 +45,10 @@ export const frontendRoutes = HttpRouter.use((router) =>
 			if (typeof frontend === "undefined") {
 				continue;
 			}
-			const segment = yield* encodeNamespacePath(path).pipe(
-				Effect.catchTag("SchemaError", Effect.die),
-			);
-			const prefix = `/namespaces/${segment}`;
+			const prefix = yield* encodeFrontendPath({
+				namespace: path,
+				rest: [],
+			}).pipe(Effect.catchTag("SchemaError", Effect.die));
 			const spa = frontend.spa ?? false;
 			const vitePath =
 				dev && typeof frontend.vite !== "undefined"

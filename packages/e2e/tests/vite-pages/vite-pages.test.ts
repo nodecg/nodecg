@@ -42,3 +42,21 @@ test("the parent loads a child's HTML page", async () => {
 		expect(getComputedStyle(text).color).toBe("rgb(0, 128, 0)");
 	});
 });
+
+test("a page loads the namespace it is served from", async () => {
+	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	onTestFinished(root.dispose);
+	const { pages } = root.children;
+
+	const parentFrame = framePage(root.page.dashboard.value.url);
+	const childFrame = framePage(pages.page.dashboard.value.url);
+
+	await vi.waitFor(() => {
+		expect(parentFrame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Parent",
+		);
+		expect(childFrame.contentDocument?.querySelector("h1")?.textContent).toBe(
+			"Child",
+		);
+	});
+});

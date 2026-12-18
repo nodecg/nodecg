@@ -1257,6 +1257,30 @@ describe("children", () => {
 	);
 
 	test(
+		"loads a namespace and its children at a given path",
+		Effect.gen(function* () {
+			transport.getReplicant.mockImplementation((namespace) =>
+				Effect.succeed(
+					Equal.equals(namespace, ["root", "key", "second"]) ? "4" : "9",
+				),
+			);
+			const library = defineNamespace("library", {
+				page: definePages({ dashboard: { panel: {} } }),
+				children: { second },
+			});
+
+			const handle = yield* loadNamespaceEffect(library, {
+				namespacePath: ["root", "key"],
+			});
+
+			expect(handle.page.dashboard.panel.url).toBe(
+				"/namespaces/root.key/dashboard/panel.html",
+			);
+			expect(yield* handle.children.second.replicant.count.get()).toBe(4);
+		}),
+	);
+
+	test(
 		"loads a shared namespace once at its home",
 		Effect.gen(function* () {
 			transport.getReplicant.mockReturnValue(Effect.succeed("4"));

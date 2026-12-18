@@ -12,6 +12,7 @@ export {
 	type Get,
 } from "./derive.ts";
 export {
+	InvalidNamespacePath,
 	loadNamespace,
 	loadNamespaceEffect,
 	type LoadedNamespace,
@@ -22,6 +23,7 @@ export {
 	type RpcField,
 	type CustomRoute,
 	type Page,
+	type TreeManifest,
 } from "./load-namespace.ts";
 export { otlpTelemetry } from "./otlp-telemetry.ts";
 export { type FieldFailure, type TerminalFieldFailure } from "./field-cells.ts";
