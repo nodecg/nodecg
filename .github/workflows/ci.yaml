@@ -87,8 +87,6 @@ jobs:
             node: "26.13"
           - os: windows-2025
             node: "22.19"
-          - os: macos-26
-            node: "22.19"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -105,12 +103,12 @@ jobs:
         shell: bash
       - uses: actions/cache@v5
         with:
-          path: ${{ runner.os == 'Windows' && '~\AppData\Local\ms-playwright' || runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
+          path: ${{ runner.os == 'Windows' && '~\AppData\Local\ms-playwright' || '~/.cache/ms-playwright' }}
           key: playwright-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}
-      - run: pnpm exec playwright install ${{ runner.os == 'macOS' && 'webkit' || 'chromium firefox' }}
-      - run: pnpm exec playwright install-deps chromium firefox
+      - run: pnpm exec playwright install chromium firefox ${{ runner.os == 'Linux' && 'webkit' || '' }}
+      - run: pnpm exec playwright install-deps chromium firefox webkit
         if: runner.os == 'Linux'
-      - run: pnpm vitest run "--project=${{ runner.os == 'macOS' && '*webkit*' || '!*webkit*' }}"
+      - run: pnpm vitest run ${{ runner.os == 'Windows' && '"--project=!*webkit*"' || '' }}
 
   test:
     needs: test-matrix
