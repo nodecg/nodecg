@@ -1,5 +1,11 @@
 # @nodecg/browser
 
+## 3.0.0-alpha.5
+
+### Patch Changes
+
+- Read pages' URL to determine its namespace path ([8d94641](https://github.com/nodecg/nodecg/commit/8d946414a7424c82923273c90d6b9d0c64439a0a))
+
 ## 3.0.0-alpha.4
 
 No changes in this release.

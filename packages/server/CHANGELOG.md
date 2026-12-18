@@ -1,5 +1,9 @@
 # @nodecg/server
 
+## 3.0.0-alpha.5
+
+No changes in this release.
+
 ## 3.0.0-alpha.4
 
 ### Patch Changes
