@@ -80,13 +80,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-26.04
-            node: "22.19"
+            node: "24.22.1"
           - os: ubuntu-26.04
-            node: "24.11"
-          - os: ubuntu-26.04
-            node: "26.13"
+            node: "26.15.1"
           - os: windows-2025
-            node: "22.19"
+            node: "24.22.1"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
