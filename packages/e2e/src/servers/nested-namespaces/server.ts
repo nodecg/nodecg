@@ -1,7 +1,7 @@
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 
-import { devProvider } from "../../src/server/fake-auth-provider.ts";
-import { reportReady } from "../../src/server/report-ready.ts";
+import { devProvider } from "../../server/fake-auth-provider.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import {
 	nestAssetsManifest,
 	nestFirstManifest,

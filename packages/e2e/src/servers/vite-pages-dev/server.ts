@@ -3,7 +3,7 @@ import path from "node:path";
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 import getPort from "get-port";
 
-import { reportReady } from "../../src/server/report-ready.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { childManifest, pagesDevManifest } from "./manifest.ts";
 
 process.env["E2E_HMR_PORT"] = String(await getPort());

@@ -5,10 +5,10 @@
 	},
 	"include": [
 		"./vitest-projects.ts",
-		"./tests/*/config.ts",
-		"./tests/*/server.ts",
-		"./tests/*/vite.config.ts",
 		"./src/server",
+		"./src/servers/*/config.ts",
+		"./src/servers/*/server.ts",
+		"./src/servers/*/vite.config.ts",
 		"./src/shared"
 	]
 }

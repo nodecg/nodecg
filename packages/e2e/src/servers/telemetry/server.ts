@@ -23,7 +23,7 @@ import {
 } from "effect";
 import { Reactivity } from "effect/reactivity";
 
-import { reportReady } from "../../src/server/report-ready.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { telemetryManifest } from "./manifest.ts";
 
 const spans: Array<Tracer.NativeSpan> = [];

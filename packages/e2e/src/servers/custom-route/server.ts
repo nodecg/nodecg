@@ -5,7 +5,7 @@ import express from "express";
 import { Hono } from "hono";
 import { fetchNodeHandler } from "srvx/node";
 
-import { reportReady } from "../../src/server/report-ready.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { customRouteManifest } from "./manifest.ts";
 
 const encoder = new TextEncoder();

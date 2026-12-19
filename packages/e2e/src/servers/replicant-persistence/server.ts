@@ -1,6 +1,6 @@
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 
-import { reportReady } from "../../src/server/report-ready.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { persistenceManifest } from "./manifest.ts";
 
 const persistence = implementNamespace(persistenceManifest, {

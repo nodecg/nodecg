@@ -8,6 +8,6 @@
 		"./src/client",
 		"./tests/**/*.test.ts",
 		"./tests/**/*.test.tsx",
-		"./tests/*/src/browser"
+		"./src/servers/*/src/browser"
 	]
 }

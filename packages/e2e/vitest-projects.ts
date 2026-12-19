@@ -14,7 +14,7 @@ import {
 	writeSuiteFile,
 } from "./src/server/browser-commands.ts";
 import type { Backend } from "./src/server/global-setup.ts";
-import { scanSuites } from "./tests/suites.ts";
+import { scanSuites } from "./src/servers/suites.ts";
 
 const BROWSERS = ["chromium", "firefox", "webkit"] as const;
 

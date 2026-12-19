@@ -1,7 +1,7 @@
 import { loadNamespace } from "@nodecg/server";
 
-import { fixture } from "../../src/server/namespaces.ts";
-import { reportReady } from "../../src/server/report-ready.ts";
+import { fixture } from "../../server/namespaces.ts";
+import { reportReady } from "../../server/report-ready.ts";
 
 const loaded = await loadNamespace(fixture, { onReady: reportReady });
 

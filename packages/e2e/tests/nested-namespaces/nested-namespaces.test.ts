@@ -3,7 +3,10 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { nestManifest, nestTimeManifest } from "./manifest.ts";
+import {
+	nestManifest,
+	nestTimeManifest,
+} from "../../src/servers/nested-namespaces/manifest.ts";
 
 const base = suiteBase("nested-namespaces");
 const { createUser, grantAsAdmin, login, logout } = makeAuthHelpers(base);

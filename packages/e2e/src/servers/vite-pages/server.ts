@@ -5,7 +5,7 @@ import path from "node:path";
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 import { build } from "vite";
 
-import { reportReady } from "../../src/server/report-ready.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { pagesManifest, parentManifest } from "./manifest.ts";
 
 const pagesDir = mkdtempSync(path.join(tmpdir(), "e2e-vite-pages-"));

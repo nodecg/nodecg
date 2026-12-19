@@ -6,7 +6,7 @@ import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { replicantSyncManifest } from "./manifest.ts";
+import { replicantSyncManifest } from "../../src/servers/replicant-sync/manifest.ts";
 
 const base = suiteBase("replicant-sync");
 const { logout } = makeAuthHelpers(base);

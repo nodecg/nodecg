@@ -2,7 +2,7 @@ import { loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { customRouteManifest } from "./manifest.ts";
+import { customRouteManifest } from "../../src/servers/custom-route/manifest.ts";
 
 const base = suiteBase("custom-route");
 const routeBase = `${base}/custom/namespaces/e2e-custom-route`;

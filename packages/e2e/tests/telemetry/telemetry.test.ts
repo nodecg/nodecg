@@ -3,7 +3,7 @@ import { loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { telemetryManifest } from "./manifest.ts";
+import { telemetryManifest } from "../../src/servers/telemetry/manifest.ts";
 
 const base = suiteBase("telemetry");
 

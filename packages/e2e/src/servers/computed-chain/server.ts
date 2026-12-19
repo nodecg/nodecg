@@ -1,7 +1,7 @@
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 
-import { chain, cross } from "../../src/server/namespaces.ts";
-import { reportReady } from "../../src/server/report-ready.ts";
+import { chain, cross } from "../../server/namespaces.ts";
+import { reportReady } from "../../server/report-ready.ts";
 import { computedChainManifest } from "./manifest.ts";
 
 const computedChain = implementNamespace(computedChainManifest, {
