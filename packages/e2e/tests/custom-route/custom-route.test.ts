@@ -2,15 +2,16 @@ import { loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { customRouteManifest } from "../../src/namespaces/custom-route/manifest.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("custom-route");
-const routeBase = `${base}/custom/namespaces/e2e-custom-route`;
+const base = suiteBase("main");
+const routeBase = `${base}/custom/namespaces/e2e-main.customRoute`;
 
 describe("custom routes", () => {
 	test("an upload reaches the handler", async () => {
-		const ns = await loadNamespace(customRouteManifest, { baseUrl: base });
-		onTestFinished(ns.dispose);
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const ns = root.children.customRoute;
 		expect(ns.customRoute.upload.url).toBe(`${routeBase}/upload`);
 
 		const response = await fetch(`${routeBase}/upload/logos/a.png?size=big`, {
@@ -29,8 +30,9 @@ describe("custom routes", () => {
 	});
 
 	test("an upload reaches the handler through the route URL", async () => {
-		const ns = await loadNamespace(customRouteManifest, { baseUrl: base });
-		onTestFinished(ns.dispose);
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const ns = root.children.customRoute;
 
 		const response = await fetch(`${ns.customRoute.upload.url}/logos/a.png`, {
 			method: "POST",

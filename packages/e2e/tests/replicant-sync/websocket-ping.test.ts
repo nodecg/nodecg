@@ -3,13 +3,13 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { suiteBase } from "../../src/client/suite-base.ts";
 
 const openSocket = async () => {
-	const url = new URL(`${suiteBase("replicant-sync")}/ws/internal`);
+	const url = new URL(`${suiteBase("main")}/ws/internal`);
 	url.protocol = "ws:";
 	const socket = new WebSocket(url);
 	onTestFinished(() => socket.close());
-	await new Promise((resolve) => {
-		socket.addEventListener("open", resolve, { once: true });
-	});
+	const opened = Promise.withResolvers<Event>();
+	socket.addEventListener("open", opened.resolve, { once: true });
+	await opened.promise;
 	return socket;
 };
 

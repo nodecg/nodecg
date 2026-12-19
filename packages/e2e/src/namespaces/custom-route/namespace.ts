@@ -1,11 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { implementNamespace, loadNamespace } from "@nodecg/server";
+import { implementNamespace } from "@nodecg/server";
 import express from "express";
 import { Hono } from "hono";
 import { fetchNodeHandler } from "srvx/node";
 
-import { reportReady } from "../../server/report-ready.ts";
 import { customRouteManifest } from "./manifest.ts";
 
 const encoder = new TextEncoder();
@@ -23,7 +22,7 @@ const expressApp = express()
 		response.json({ name: request.params.name, body: request.body });
 	});
 
-const customRoute = implementNamespace(customRouteManifest, {
+export const customRoute = implementNamespace(customRouteManifest, {
 	seedReplicant: { uploadedBytes: () => 0 },
 	implementCustomRoute: {
 		upload: {
@@ -57,7 +56,3 @@ const customRoute = implementNamespace(customRouteManifest, {
 		},
 	},
 });
-
-const loaded = await loadNamespace(customRoute, { onReady: reportReady });
-
-loaded.start();

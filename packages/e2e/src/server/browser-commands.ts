@@ -26,17 +26,26 @@ export const navigate: BrowserCommand<[url: string]> = async (ctx, url) => {
 	}
 };
 
-const resolveSuiteFile = (
-	ctx: BrowserCommandContext,
-	suite: string,
-	file: string,
-) => {
-	const backend = decodeBackends(ctx.project.config.env["E2E_BACKENDS"]).find(
+const findBackend = (ctx: BrowserCommandContext, suite: string) => {
+	const backendsEnv = ctx.project.config.env["E2E_BACKENDS"];
+	if (typeof backendsEnv !== "string") {
+		throw new Error("E2E_BACKENDS environment variable is not set");
+	}
+	const backend = decodeBackends(backendsEnv).find(
 		({ name }) => name === suite,
 	);
 	if (typeof backend === "undefined") {
 		throw new Error(`No server for suite "${suite}"`);
 	}
+	return backend;
+};
+
+const resolveSuiteFile = (
+	ctx: BrowserCommandContext,
+	suite: string,
+	file: string,
+) => {
+	const backend = findBackend(ctx, suite);
 	if (!backend.dev) {
 		throw new Error(
 			`Suite "${suite}" runs from its committed folder, only dev suites run from a temp folder`,
@@ -93,12 +102,7 @@ export const restartServer: BrowserCommand<[suite: string]> = async (
 	ctx,
 	suite,
 ) => {
-	const backend = decodeBackends(ctx.project.config.env["E2E_BACKENDS"]).find(
-		({ name }) => name === suite,
-	);
-	if (typeof backend === "undefined") {
-		throw new Error(`No server for suite "${suite}"`);
-	}
+	const backend = findBackend(ctx, suite);
 	const channel = new BroadcastChannel(restartChannelName);
 	try {
 		const { promise, resolve } =

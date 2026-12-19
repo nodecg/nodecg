@@ -2,14 +2,15 @@ import { loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { crossManifest } from "../../src/shared/manifests.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("cross-namespace");
+const base = suiteBase("main");
 
 describe("cross-namespace rpc via ctx.children", () => {
 	test("an rpc writes its child's replicant", async () => {
-		const cross = await loadNamespace(crossManifest, { baseUrl: base });
-		onTestFinished(cross.dispose);
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const cross = root.children.crossNamespace;
 		const { library } = cross.children;
 		const before = await library.replicant.score.get();
 
@@ -22,8 +23,9 @@ describe("cross-namespace rpc via ctx.children", () => {
 
 describe("cross-namespace computed via ctx.children", () => {
 	test("recomputes when the source in its child changes", async () => {
-		const cross = await loadNamespace(crossManifest, { baseUrl: base });
-		onTestFinished(cross.dispose);
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const cross = root.children.crossNamespace;
 		const { library } = cross.children;
 		const score = await library.replicant.score.get();
 

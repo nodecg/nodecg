@@ -3,16 +3,14 @@ import { beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { replicantSyncManifest } from "../../src/namespaces/replicant-sync/manifest.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("replicant-sync");
+const base = suiteBase("main");
 const { createUser, grantAsAdmin, login, logout, revokeAsAdmin } =
 	makeAuthHelpers(base);
-const fixturePath = ["e2e-replicant-sync", "fixture"] as const;
-const libraryPath = ["e2e-replicant-sync", "library"] as const;
+const fixturePath = ["e2e-main", "replicantSync", "fixture"] as const;
+const libraryPath = ["e2e-main", "replicantSync", "library"] as const;
 
-// Assign the roles the field-access tests rely on once, so those tests just log
-// in as the subject. Grant/revoke behavior itself is covered in auth.test.ts.
 beforeAll(async () => {
 	const prodUserId = await createUser("prod");
 	const viewUserId = await createUser("view");
@@ -34,25 +32,25 @@ describe("anonymous access", () => {
 	});
 
 	test("a read of a restricted field is denied (HTTP 403)", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await expect(ns.replicant.secret.get()).rejects.toThrow(
 			/Permission denied/,
 		);
 	});
 
 	test("a subscribe to a restricted field reaches onError (WS forbidden)", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		const onError = vi.fn();
 		ns.replicant.secret.subscribe(() => {}, onError);
 
 		await vi.waitFor(() =>
 			expect(onError).toHaveBeenCalledWith(
-				new FieldPermissionDenied({
-					namespace: ["e2e-replicant-sync", "fixture"],
+				FieldPermissionDenied.make({
+					namespace: fixturePath,
 					name: "secret",
 				}),
 			),
@@ -66,25 +64,25 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("reads the server-seeded value", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		expect(await ns.replicant.count.get()).toBe(0);
 		expect(await ns.replicant.label.get()).toBe("hello");
 	});
 
 	test("set round-trips through the server", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(42);
 		expect(await ns.replicant.count.get()).toBe(42);
 	});
 
 	test("a subscriber gets the old value", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(5);
 		const received: Array<[number, number | undefined]> = [];
 		const cancel = ns.replicant.count.subscribe((value, oldValue) => {
@@ -102,9 +100,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("a subscriber receives its own update exactly once", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(20);
 		const received: number[] = [];
 		const cancel = ns.replicant.count.subscribe((value) => {
@@ -121,11 +119,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("concurrent writes to disjoint fields both land", async () => {
-		const writerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const writerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(writerRoot.dispose);
-		const writer = writerRoot.children.fixture;
+		const writer = writerRoot.children.replicantSync.children.fixture;
 		await writer.replicant.scoreboard.set({ home: 0, away: 0 });
 
 		const onValue = vi.fn();
@@ -142,11 +138,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 			}),
 		]);
 
-		const readerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const readerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(readerRoot.dispose);
-		const reader = readerRoot.children.fixture;
+		const reader = readerRoot.children.replicantSync.children.fixture;
 		expect(await reader.replicant.scoreboard.get()).toEqual({
 			home: 1,
 			away: 2,
@@ -154,11 +148,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("concurrent same-field increments converge through retry", async () => {
-		const writerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const writerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(writerRoot.dispose);
-		const writer = writerRoot.children.fixture;
+		const writer = writerRoot.children.replicantSync.children.fixture;
 		await writer.replicant.count.set(0);
 
 		const onValue = vi.fn();
@@ -172,20 +164,16 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 			writer.replicant.count.update((c) => c + 1),
 		]);
 
-		const readerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const readerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(readerRoot.dispose);
-		const reader = readerRoot.children.fixture;
+		const reader = readerRoot.children.replicantSync.children.fixture;
 		expect(await reader.replicant.count.get()).toBe(3);
 	});
 
 	test("{ retry: false } surfaces a same-field conflict instead of resending", async () => {
-		const writerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const writerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(writerRoot.dispose);
-		const writer = writerRoot.children.fixture;
+		const writer = writerRoot.children.replicantSync.children.fixture;
 		await writer.replicant.scoreboard.set({ home: 0, away: 0 });
 		const onValue = vi.fn();
 		const cancel = writer.replicant.scoreboard.subscribe(onValue);
@@ -215,11 +203,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 			/conflicted with a concurrent update/,
 		);
 
-		const readerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const readerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(readerRoot.dispose);
-		const reader = readerRoot.children.fixture;
+		const reader = readerRoot.children.replicantSync.children.fixture;
 		expect(await reader.replicant.scoreboard.get()).toEqual({
 			home: first.status === "fulfilled" ? 1 : 2,
 			away: 0,
@@ -227,11 +213,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("concurrent key adds both land", async () => {
-		const writerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const writerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(writerRoot.dispose);
-		const writer = writerRoot.children.fixture;
+		const writer = writerRoot.children.replicantSync.children.fixture;
 		await writer.replicant.tallies.set({});
 		const onValue = vi.fn();
 		const cancel = writer.replicant.tallies.subscribe(onValue);
@@ -247,11 +231,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 			}),
 		]);
 
-		const readerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const readerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(readerRoot.dispose);
-		const reader = readerRoot.children.fixture;
+		const reader = readerRoot.children.replicantSync.children.fixture;
 		expect(await reader.replicant.tallies.get()).toEqual({
 			first: 1,
 			second: 2,
@@ -259,11 +241,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("concurrent array appends both land", async () => {
-		const writerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const writerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(writerRoot.dispose);
-		const writer = writerRoot.children.fixture;
+		const writer = writerRoot.children.replicantSync.children.fixture;
 		await writer.replicant.roster.set([]);
 		const onValue = vi.fn();
 		const cancel = writer.replicant.roster.subscribe(onValue);
@@ -279,11 +259,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 			}),
 		]);
 
-		const readerRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const readerRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(readerRoot.dispose);
-		const reader = readerRoot.children.fixture;
+		const reader = readerRoot.children.replicantSync.children.fixture;
 		const roster = await reader.replicant.roster.get();
 		expect([...roster].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
 			{ id: "alice", score: 1 },
@@ -292,9 +270,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("subscribe receives an array reorder with an element edit", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		const seed = [
 			{ id: "alice", score: 1 },
 			{ id: "bob", score: 2 },
@@ -327,17 +305,17 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("reads a server-computed value over HTTP", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(10);
 		expect(await ns.computed.doubledCount.get()).toBe(20);
 	});
 
 	test("subscribe to a computed value receives recomputed updates", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(3);
 		const received: number[] = [];
 		const cancel = ns.computed.doubledCount.subscribe((value) => {
@@ -350,9 +328,9 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 	});
 
 	test("a branching computed dedupes source changes it doesn't depend on", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await ns.replicant.count.set(0);
 		await ns.replicant.label.set("first");
 		const received: string[] = [];
@@ -370,7 +348,7 @@ describe("client ⇄ server replicant sync (as producer)", () => {
 describe("namespace frontend serving", () => {
 	test("serves the namespace's index", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.fixture/`,
+			`${base}/namespaces/e2e-main.replicantSync.fixture/`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("hello from the frontend");
@@ -378,7 +356,7 @@ describe("namespace frontend serving", () => {
 
 	test("serves a file under the namespace", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.fixture/app.js`,
+			`${base}/namespaces/e2e-main.replicantSync.fixture/app.js`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("frontend module loaded");
@@ -391,7 +369,7 @@ describe("namespace frontend serving", () => {
 
 	test("404s for a missing file in a known namespace", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.fixture/missing.js`,
+			`${base}/namespaces/e2e-main.replicantSync.fixture/missing.js`,
 		);
 		expect(response.status).toBe(404);
 	});
@@ -400,7 +378,7 @@ describe("namespace frontend serving", () => {
 describe("spa frontend serving", () => {
 	test("serves the index", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.library/`,
+			`${base}/namespaces/e2e-main.replicantSync.library/`,
 		);
 		expect(response.ok).toBe(true);
 		expect(await response.text()).toContain("spa shell");
@@ -408,7 +386,7 @@ describe("spa frontend serving", () => {
 
 	test("falls back to the index for a client-side route", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.library/some/route`,
+			`${base}/namespaces/e2e-main.replicantSync.library/some/route`,
 			{ headers: { accept: "text/html" } },
 		);
 		expect(response.ok).toBe(true);
@@ -417,7 +395,7 @@ describe("spa frontend serving", () => {
 
 	test("404s for a missing file despite the fallback", async () => {
 		const response = await fetch(
-			`${base}/namespaces/e2e-replicant-sync.library/missing.js`,
+			`${base}/namespaces/e2e-main.replicantSync.library/missing.js`,
 		);
 		expect(response.status).toBe(404);
 	});
@@ -426,9 +404,9 @@ describe("spa frontend serving", () => {
 describe("role-gated field access (HTTP)", () => {
 	test("anonymous is denied the role-gated and the member-gated field", async () => {
 		await logout();
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		await expect(ns.replicant.producerOnly.get()).rejects.toThrow(
 			/Permission denied/,
 		);
@@ -439,18 +417,18 @@ describe("role-gated field access (HTTP)", () => {
 
 	test("an explicit producer reads the producer-only and member fields", async () => {
 		await login("prod");
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		expect(await ns.replicant.producerOnly.get()).toBe("producers-only");
 		expect(await ns.replicant.membersOnly.get()).toBe("members-only");
 	});
 
 	test("a viewer reads the member field via the umbrella but not the producer-only field", async () => {
 		await login("view");
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		expect(await ns.replicant.membersOnly.get()).toBe("members-only");
 		await expect(ns.replicant.producerOnly.get()).rejects.toThrow(
 			/Permission denied/,
@@ -470,10 +448,12 @@ describe("role-gated field access (HTTP)", () => {
 			});
 		});
 		await login("library");
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		await root.children.library.replicant.score.set(7);
-		expect(await root.children.library.replicant.score.get()).toBe(7);
+		await root.children.replicantSync.children.library.replicant.score.set(7);
+		expect(
+			await root.children.replicantSync.children.library.replicant.score.get(),
+		).toBe(7);
 	});
 
 	test("a role granted in one namespace does not reach another declaring the same role", async () => {
@@ -489,23 +469,23 @@ describe("role-gated field access (HTTP)", () => {
 			});
 		});
 		await login("single");
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		expect(await root.children.fixture.replicant.producerOnly.get()).toBe(
-			"producers-only",
-		);
-		await expect(root.children.library.replicant.score.set(1)).rejects.toThrow(
-			/Permission denied/,
-		);
+		expect(
+			await root.children.replicantSync.children.fixture.replicant.producerOnly.get(),
+		).toBe("producers-only");
+		await expect(
+			root.children.replicantSync.children.library.replicant.score.set(1),
+		).rejects.toThrow(/Permission denied/);
 	});
 });
 
 describe("WS handshake honors the session cookie", () => {
 	test("a logged-in producer subscribes to a producer-only field", async () => {
 		await login("prod");
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		const received: string[] = [];
 		const cancel = ns.replicant.producerOnly.subscribe((value) => {
 			received.push(value);
@@ -521,16 +501,12 @@ describe("messaging (topic + rpc)", () => {
 	});
 
 	test("a topic publish fans out to a separate subscriber", async () => {
-		const subscriberRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const subscriberRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(subscriberRoot.dispose);
-		const subscriber = subscriberRoot.children.fixture;
-		const publisherRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const subscriber = subscriberRoot.children.replicantSync.children.fixture;
+		const publisherRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(publisherRoot.dispose);
-		const publisher = publisherRoot.children.fixture;
+		const publisher = publisherRoot.children.replicantSync.children.fixture;
 		const received: string[] = [];
 		const cancel = subscriber.topic.chat.subscribe((value) => {
 			received.push(value);
@@ -546,14 +522,12 @@ describe("messaging (topic + rpc)", () => {
 	});
 
 	test("a second subscriber on the same client joins live without replaying the last event", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
-		const publisherRoot = await loadNamespace(replicantSyncManifest, {
-			baseUrl: base,
-		});
+		const ns = root.children.replicantSync.children.fixture;
+		const publisherRoot = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(publisherRoot.dispose);
-		const publisher = publisherRoot.children.fixture;
+		const publisher = publisherRoot.children.replicantSync.children.fixture;
 		const first: string[] = [];
 		const cancelFirst = ns.topic.chat.subscribe((value) => {
 			first.push(value);
@@ -588,16 +562,16 @@ describe("messaging (topic + rpc)", () => {
 	});
 
 	test("an rpc call runs the server handler and returns its response", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		expect(await ns.rpc.echo.call("ping")).toBe("PING");
 	});
 
 	test("an rpc handler mutates a replicant that a subscriber observes", async () => {
-		const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const ns = root.children.fixture;
+		const ns = root.children.replicantSync.children.fixture;
 		const received: number[] = [];
 		const cancel = ns.replicant.count.subscribe((value) => {
 			received.push(value);

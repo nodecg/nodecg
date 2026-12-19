@@ -3,12 +3,10 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
-import {
-	nestManifest,
-	nestTimeManifest,
-} from "../../src/namespaces/nested-namespaces/manifest.ts";
+import { nestTimeManifest } from "../../src/namespaces/nested-namespaces/manifest.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("nested-namespaces");
+const base = suiteBase("main");
 const { createUser, grantAsAdmin, login, logout } = makeAuthHelpers(base);
 
 const framePage = (url: string) => {
@@ -21,9 +19,9 @@ const framePage = (url: string) => {
 
 describe("children", () => {
 	test("a child loads with its parent", async () => {
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { assets } = root.children;
+		const { assets } = root.children.nestedNamespaces.children;
 
 		expect(await assets.replicant.files.get()).toBe(4);
 	});
@@ -31,9 +29,9 @@ describe("children", () => {
 
 describe("shared children", () => {
 	test("a read through one use sees a write through the other", async () => {
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { first, second } = root.children;
+		const { first, second } = root.children.nestedNamespaces.children;
 
 		await first.children.clock.replicant.value.set(3);
 
@@ -41,9 +39,9 @@ describe("shared children", () => {
 	});
 
 	test("a subscriber at one use gets a write at the other", async () => {
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { first, second } = root.children;
+		const { first, second } = root.children.nestedNamespaces.children;
 		const received: number[] = [];
 		const cancel = second.children.time.replicant.value.subscribe((value) => {
 			received.push(value);
@@ -59,9 +57,9 @@ describe("shared children", () => {
 
 describe("pages", () => {
 	test("the parent loads a child's page", async () => {
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { clock } = root.children.first.children;
+		const { clock } = root.children.nestedNamespaces.children.first.children;
 
 		const frame = framePage(clock.page.dashboard.time.url);
 
@@ -86,9 +84,9 @@ describe("pages", () => {
 	});
 
 	test("a declared page with no file answers 404", async () => {
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { clock } = root.children.first.children;
+		const { clock } = root.children.nestedNamespaces.children.first.children;
 
 		const res = await fetch(clock.page.dashboard.absent.url);
 
@@ -98,16 +96,16 @@ describe("pages", () => {
 
 describe("role links", () => {
 	test("the parent role lets its holder write the child", async () => {
-		const operatorUserId = await createUser("operator");
+		const operatorUserId = await createUser("nest-operator");
 		await grantAsAdmin(operatorUserId, {
-			namespace: ["e2e-nest"],
+			namespace: ["e2e-main", "nestedNamespaces"],
 			name: "operator",
 		});
-		await login("operator");
+		await login("nest-operator");
 		onTestFinished(logout);
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { assets } = root.children;
+		const { assets } = root.children.nestedNamespaces.children;
 
 		await assets.replicant.uploads.set(3);
 
@@ -117,14 +115,14 @@ describe("role links", () => {
 	test("a parent role without a link cannot write the child", async () => {
 		const viewerUserId = await createUser("viewer");
 		await grantAsAdmin(viewerUserId, {
-			namespace: ["e2e-nest"],
+			namespace: ["e2e-main", "nestedNamespaces"],
 			name: "viewer",
 		});
 		await login("viewer");
 		onTestFinished(logout);
-		const root = await loadNamespace(nestManifest, { baseUrl: base });
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
-		const { assets } = root.children;
+		const { assets } = root.children.nestedNamespaces.children;
 
 		await expect(assets.replicant.uploads.set(1)).rejects.toThrow(
 			/Permission denied/,

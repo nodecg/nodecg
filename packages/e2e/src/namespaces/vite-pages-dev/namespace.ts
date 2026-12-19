@@ -1,15 +1,14 @@
 import path from "node:path";
 
-import { implementNamespace, loadNamespace } from "@nodecg/server";
+import { implementNamespace } from "@nodecg/server";
 import getPort from "get-port";
 
-import { reportReady } from "../../server/report-ready.ts";
 import { childManifest, pagesDevManifest } from "./manifest.ts";
 
 process.env["E2E_HMR_PORT"] = String(await getPort());
 process.env["E2E_CHILD_HMR_PORT"] = String(await getPort());
 
-const root = implementNamespace(pagesDevManifest, {
+export const vitePagesDev = implementNamespace(pagesDevManifest, {
 	frontend: {
 		dir: [],
 		vite: path.join(import.meta.dirname, "vite.config.ts"),
@@ -23,7 +22,3 @@ const root = implementNamespace(pagesDevManifest, {
 		}),
 	},
 });
-
-const loaded = await loadNamespace(root, { onReady: reportReady });
-
-loaded.start();

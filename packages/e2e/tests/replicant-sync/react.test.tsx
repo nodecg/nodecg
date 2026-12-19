@@ -6,9 +6,9 @@ import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { replicantSyncManifest } from "../../src/namespaces/replicant-sync/manifest.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("replicant-sync");
+const base = suiteBase("main");
 const { logout } = makeAuthHelpers(base);
 
 beforeAll(async () => {
@@ -28,9 +28,10 @@ const render = (node: ReactNode, options?: RootOptions) => {
 };
 
 test("renders a replicant and its updates", async () => {
-	const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { mirrorSource } = root.children.fixture.replicant;
+	const { mirrorSource } =
+		root.children.replicantSync.children.fixture.replicant;
 	await mirrorSource.set(1234);
 	const Value = () => <p>{useField(mirrorSource)}</p>;
 
@@ -46,9 +47,9 @@ test("renders a replicant and its updates", async () => {
 });
 
 test("renders a computed", async () => {
-	const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { summary } = root.children.fixture.computed;
+	const { summary } = root.children.replicantSync.children.fixture.computed;
 	const Value = () => <p>{useField(summary)}</p>;
 
 	const container = render(<Value />);
@@ -59,9 +60,10 @@ test("renders a computed", async () => {
 });
 
 test("keeps the value while a derive starts reading a cold field", async () => {
-	const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { mirrorSource, mirror } = root.children.fixture.replicant;
+	const { mirrorSource, mirror } =
+		root.children.replicantSync.children.fixture.replicant;
 	await mirrorSource.set(0);
 	const status = derive((get) =>
 		get(mirrorSource) === 0 ? "off" : `mirror ${get(mirror)}`,
@@ -91,9 +93,10 @@ test("keeps the value while a derive starts reading a cold field", async () => {
 });
 
 test("throws a denied read to the error boundary", async () => {
-	const root = await loadNamespace(replicantSyncManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { producerOnly } = root.children.fixture.replicant;
+	const { producerOnly } =
+		root.children.replicantSync.children.fixture.replicant;
 	const Value = () => <p>{useField(producerOnly)}</p>;
 	const onUncaughtError = vi.fn();
 
@@ -102,7 +105,7 @@ test("throws a denied read to the error boundary", async () => {
 		() =>
 			expect(onUncaughtError).toHaveBeenCalledWith(
 				FieldPermissionDenied.make({
-					namespace: ["e2e-replicant-sync", "fixture"],
+					namespace: ["e2e-main", "replicantSync", "fixture"],
 					name: "producerOnly",
 				}),
 				expect.anything(),

@@ -6,20 +6,21 @@ import {
 	Cause,
 	Duration,
 	Effect,
+	Exit,
 	FiberSet,
 	FileSystem,
-	HashMap,
 	Layer,
 	ManagedRuntime,
 	Match,
-	Option,
 	Path,
 	Schema,
+	Scope,
 	SynchronizedRef,
 } from "effect";
 import type { TestProject } from "vitest/node";
 
 import { type Backend, decodeBackends } from "./backend.ts";
+import { waitForReady } from "./report-ready.ts";
 import {
 	Restarted,
 	RestartError,
@@ -35,7 +36,12 @@ const makeSuiteDir = Effect.fn(function* (backend: Backend) {
 	yield* fs.remove(backend.suiteDir, { recursive: true, force: true });
 	yield* Effect.acquireRelease(
 		fs.copy(
-			path.join(path.dirname(backend.serverEntry), "src", "browser"),
+			path.join(
+				import.meta.dirname,
+				"../namespaces",
+				backend.name,
+				"src/browser",
+			),
 			path.join(backend.suiteDir, "src", "browser"),
 		),
 		() =>
@@ -61,44 +67,40 @@ const onceExit = (child: ChildProcess): Effect.Effect<void> =>
 
 class SuiteServerExited extends Schema.TaggedError<SuiteServerExited>()(
 	"SuiteServerExited",
-	{ name: Schema.String, code: Schema.NullOr(Schema.Int) },
+	{
+		suite: Schema.String,
+		code: Schema.NullOr(Schema.Int),
+	},
 ) {
-	override readonly message = `suite server ${this.name} exited before ready (${this.code})`;
+	override readonly message = `suite server ${this.suite} exited before ready (${this.code})`;
 }
 
 const forkServer = Effect.fn(function* (backend: Backend, dataDir: string) {
-	return yield* Effect.callback<
-		ChildProcess,
-		SuiteServerExited,
-		OperatingSystemService
-	>((resume) => {
-		const child = fork(backend.serverEntry, {
-			env: {
-				NODECG_PORT: String(backend.port),
-				NODECG_BASE_URL: backend.baseUrl,
-				NODECG_DATA_DIR: dataDir,
-				NODECG_SUPERADMINS: backend.superadmins,
-				OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
-				NODECG_DEV: String(backend.dev),
-				E2E_SUITE_DIR: backend.suiteDir,
-			},
-			stdio: ["ignore", "inherit", "inherit", "ipc"],
-		});
-		let settled = false;
-		child.once("message", (message: { type?: string }) => {
-			if (message.type === "ready" && !settled) {
-				settled = true;
-				resume(Effect.succeed(child));
-			}
-		});
-		child.once("exit", (code) => {
-			if (!settled) {
-				settled = true;
-				resume(SuiteServerExited.make({ name: backend.name, code }));
-			}
-		});
-		return stopChild(child);
-	});
+	const scope = yield* Scope.fork(yield* Effect.scope);
+	const child = yield* Effect.acquireRelease(
+		Effect.sync(() =>
+			fork(backend.serverEntry, {
+				env: {
+					NODECG_PORT: String(backend.port),
+					NODECG_BASE_URL: backend.baseUrl,
+					NODECG_DATA_DIR: dataDir,
+					NODECG_SUPERADMINS: backend.superadmins,
+					OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
+					NODECG_DEV: String(backend.dev),
+					E2E_SUITE_DIR: backend.suiteDir,
+				},
+				stdio: ["ignore", "inherit", "inherit", "ipc"],
+			}),
+		),
+		stopChild,
+	).pipe(Scope.provide(scope));
+	yield* Effect.raceFirst(
+		waitForReady(child),
+		Effect.flatMap(onceExit(child), () =>
+			SuiteServerExited.make({ suite: backend.name, code: child.exitCode }),
+		),
+	);
+	return scope;
 });
 
 const stopChild = (child: ChildProcess) =>
@@ -126,81 +128,68 @@ const stopChild = (child: ChildProcess) =>
 interface SuiteServer {
 	readonly backend: Backend;
 	readonly dataDir: string;
-	readonly child: SynchronizedRef.SynchronizedRef<ChildProcess>;
+	readonly scope: SynchronizedRef.SynchronizedRef<Scope.Closeable>;
 }
 
 const restartServer = Effect.fn(function* (server: SuiteServer) {
-	yield* SynchronizedRef.updateEffect(server.child, (current) =>
+	yield* SynchronizedRef.updateEffect(server.scope, (current) =>
 		Effect.gen(function* () {
-			yield* stopChild(current);
+			yield* Scope.close(current, Exit.void);
 			return yield* forkServer(server.backend, server.dataDir);
 		}),
 	);
 });
 
-export default async function setup(project: TestProject) {
-	const backends = decodeBackends(project.config.env["E2E_BACKENDS"]);
-	const runtime = Effect.gen(function* () {
-		const fs = yield* FileSystem.FileSystem;
-		const path = yield* Path.Path;
-		const dataRoot = yield* fs.makeTempDirectoryScoped({
-			prefix: "nodecg-e2e-",
-		});
-		const servers = HashMap.fromIterable(
-			yield* Effect.forEach(
-				backends,
-				(backend) =>
-					Effect.gen(function* () {
-						const dataDir = path.join(dataRoot, backend.name);
-						if (backend.dev) {
-							yield* makeSuiteDir(backend);
-						}
-						const child = yield* Effect.acquireRelease(
-							Effect.gen(function* () {
-								const forked = yield* forkServer(backend, dataDir);
-								return yield* SynchronizedRef.make(forked);
+const startServer = Effect.fn(function* (backend: Backend) {
+	const fs = yield* FileSystem.FileSystem;
+	const dataDir = yield* fs.makeTempDirectoryScoped({
+		prefix: `nodecg-e2e-${backend.name}-`,
+	});
+	if (backend.dev) {
+		yield* makeSuiteDir(backend);
+	}
+	const scope = yield* SynchronizedRef.make(
+		yield* forkServer(backend, dataDir),
+	);
+	const server: SuiteServer = { backend, dataDir, scope };
+	const runPromise = yield* FiberSet.makeRuntimePromise<
+		OperatingSystemService | Scope.Scope
+	>();
+	const channel = yield* Effect.acquireRelease(
+		Effect.sync(() => new BroadcastChannel(restartChannelName)),
+		(channel) => Effect.sync(() => channel.close()),
+	);
+	channel.onmessage = ({ data }) => {
+		if (!isRestartRequest(data) || data.port !== backend.port) {
+			return;
+		}
+		void runPromise(
+			Effect.gen(function* () {
+				const reply = yield* restartServer(server).pipe(
+					Effect.matchCause({
+						onSuccess: () => Restarted.make({ port: data.port }),
+						onFailure: (cause) =>
+							RestartError.make({
+								port: data.port,
+								message: Cause.pretty(cause),
 							}),
-							(child) =>
-								Effect.gen(function* () {
-									yield* stopChild(yield* SynchronizedRef.get(child));
-								}),
-						);
-						const server: SuiteServer = { backend, dataDir, child };
-						return [backend.port, server] as const;
 					}),
-				{ concurrency: "unbounded" },
-			),
+				);
+				channel.postMessage(reply);
+			}),
 		);
-		const runPromise =
-			yield* FiberSet.makeRuntimePromise<OperatingSystemService>();
-		const channel = yield* Effect.acquireRelease(
-			Effect.sync(() => new BroadcastChannel(restartChannelName)),
-			(channel) => Effect.sync(() => channel.close()),
-		);
-		channel.onmessage = ({ data }) => {
-			if (!isRestartRequest(data)) {
-				return;
-			}
-			const server = HashMap.get(servers, data.port);
-			if (Option.isNone(server)) {
-				return;
-			}
-			void runPromise(
-				Effect.gen(function* () {
-					const reply = yield* restartServer(server.value).pipe(
-						Effect.matchCause({
-							onSuccess: () => Restarted.make({ port: data.port }),
-							onFailure: (cause) =>
-								RestartError.make({
-									port: data.port,
-									message: Cause.pretty(cause),
-								}),
-						}),
-					);
-					channel.postMessage(reply);
-				}),
-			);
-		};
+	};
+});
+
+export default async function setup(project: TestProject) {
+	const backendsEnv = project.config.env["E2E_BACKENDS"];
+	if (typeof backendsEnv !== "string") {
+		throw new Error("E2E_BACKENDS environment variable is not set");
+	}
+	const backends = decodeBackends(backendsEnv);
+	const runtime = Effect.forEach(backends, startServer, {
+		concurrency: "unbounded",
+		discard: true,
 	}).pipe(
 		Layer.effectDiscard,
 		Layer.provide(

@@ -2,11 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { implementNamespace, loadNamespace } from "@nodecg/server";
+import { implementNamespace } from "@nodecg/server";
 import { build } from "vite";
 
-import { reportReady } from "../../server/report-ready.ts";
-import { pagesManifest, parentManifest } from "./manifest.ts";
+import { pagesManifest, vitePagesManifest } from "./manifest.ts";
 
 const pagesDir = mkdtempSync(path.join(tmpdir(), "e2e-vite-pages-"));
 process.on("exit", () => {
@@ -18,7 +17,7 @@ await build({
 	build: { outDir: pagesDir, emptyOutDir: true },
 });
 
-const parent = implementNamespace(parentManifest, {
+export const vitePages = implementNamespace(vitePagesManifest, {
 	seedReplicant: { value: () => "Parent" },
 	frontend: { dir: [pagesDir] },
 	children: {
@@ -28,7 +27,3 @@ const parent = implementNamespace(parentManifest, {
 		}),
 	},
 });
-
-const root = await loadNamespace(parent, { onReady: reportReady });
-
-root.start();

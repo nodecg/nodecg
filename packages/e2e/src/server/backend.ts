@@ -14,5 +14,5 @@ export type Backend = typeof Backend.Type;
 
 const Backends = Backend.pipe(Schema.Array, Schema.fromJsonString);
 
-export const decodeBackends = Schema.decodeUnknownSync(Backends);
+export const decodeBackends = Schema.decodeSync(Backends);
 export const encodeBackends = Schema.encodeSync(Backends);

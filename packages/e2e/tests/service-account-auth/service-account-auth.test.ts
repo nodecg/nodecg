@@ -5,16 +5,17 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { makeAuthHelpers } from "../../src/client/auth.ts";
 import { suiteBase } from "../../src/client/suite-base.ts";
 
-const base = suiteBase("service-account-auth");
+const base = suiteBase("main");
+const replicantBase = `${base}/api/v0/namespaces/e2e-main.serviceAccountAuth/replicant`;
 const { login, logout } = makeAuthHelpers(base);
 
-const CreatedServiceAccountSchema = Schema.Struct({
+const CreatedServiceAccount = Schema.Struct({
 	serviceAccountId: Schema.String,
 	displayName: Schema.String,
 	token: Schema.String,
 });
 const decodeCreatedServiceAccount = Schema.decodeUnknownSync(
-	CreatedServiceAccountSchema,
+	CreatedServiceAccount,
 );
 
 const provisionServiceAccount = async (displayName: string) => {
@@ -45,7 +46,10 @@ const grantServiceAccountRole = async (id: string, role: string) => {
 		{
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ namespace: ["e2e"], name: role }),
+			body: JSON.stringify({
+				namespace: ["e2e-main", "serviceAccountAuth"],
+				name: role,
+			}),
 		},
 	);
 	await logout();
@@ -53,12 +57,12 @@ const grantServiceAccountRole = async (id: string, role: string) => {
 };
 
 const readV0 = (fieldName: string, token?: string) =>
-	fetch(`${base}/api/v0/namespaces/e2e/replicant/${fieldName}`, {
+	fetch(`${replicantBase}/${fieldName}`, {
 		headers: token ? { authorization: `Bearer ${token}` } : {},
 	});
 
 const writeV0 = (fieldName: string, token: string, patch: unknown) =>
-	fetch(`${base}/api/v0/namespaces/e2e/replicant/${fieldName}`, {
+	fetch(`${replicantBase}/${fieldName}`, {
 		method: "PUT",
 		headers: {
 			authorization: `Bearer ${token}`,
@@ -125,10 +129,10 @@ describe("duplicate subscribe over the raw wire", () => {
 		wsUrl.protocol = "ws:";
 		const socket = new WebSocket(wsUrl);
 		onTestFinished(() => socket.close());
-		await new Promise<void>((resolve, reject) => {
-			socket.onopen = () => resolve();
-			socket.onerror = () => reject(new Error("websocket failed to open"));
-		});
+		const opened = Promise.withResolvers<void>();
+		socket.onopen = () => opened.resolve();
+		socket.onerror = () => opened.reject(new Error("websocket failed to open"));
+		await opened.promise;
 		const frames: unknown[] = [];
 		socket.onmessage = (event) => {
 			if (typeof event.data !== "string") {
@@ -152,7 +156,11 @@ describe("duplicate subscribe over the raw wire", () => {
 		};
 		const subscribeFrame: ClientMessage = {
 			_tag: "subscribe",
-			field: { type: "replicant", namespace: ["e2e"], name: "tallies" },
+			field: {
+				type: "replicant",
+				namespace: ["e2e-main", "serviceAccountAuth"],
+				name: "tallies",
+			},
 		};
 		socket.send(JSON.stringify(subscribeFrame));
 		await vi.waitFor(() => expect(frames).toHaveLength(1));

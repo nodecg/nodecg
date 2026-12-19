@@ -1,11 +1,9 @@
-import { implementNamespace, loadNamespace } from "@nodecg/server";
+import { implementNamespace } from "@nodecg/server";
 
-import { devProvider } from "../../server/fake-auth-provider.ts";
-import { reportReady } from "../../server/report-ready.ts";
 import {
 	nestAssetsManifest,
 	nestFirstManifest,
-	nestManifest,
+	nestedNamespacesManifest,
 	nestSecondManifest,
 	nestTimeManifest,
 } from "./manifest.ts";
@@ -15,7 +13,7 @@ const time = implementNamespace(nestTimeManifest, {
 	frontend: { dir: [import.meta.resolve("./frontend")] },
 });
 
-const nest = implementNamespace(nestManifest, {
+export const nestedNamespaces = implementNamespace(nestedNamespacesManifest, {
 	children: {
 		assets: implementNamespace(nestAssetsManifest, {
 			seedReplicant: { files: () => 4, uploads: () => 0 },
@@ -24,10 +22,3 @@ const nest = implementNamespace(nestManifest, {
 		second: implementNamespace(nestSecondManifest, { children: { time } }),
 	},
 });
-
-const loaded = await loadNamespace(nest, {
-	authProviders: [devProvider],
-	onReady: reportReady,
-});
-
-loaded.start();

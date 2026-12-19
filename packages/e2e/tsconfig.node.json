@@ -3,12 +3,5 @@
 	"compilerOptions": {
 		"types": ["node"]
 	},
-	"include": [
-		"./vitest-projects.ts",
-		"./src/namespaces/*/config.ts",
-		"./src/namespaces/*/server.ts",
-		"./src/namespaces/*/vite.config.ts",
-		"./src/server",
-		"./src/shared"
-	]
+	"include": ["./vitest-projects.ts", "./src/server", "./src/shared"]
 }

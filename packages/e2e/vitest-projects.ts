@@ -4,7 +4,6 @@ import { playwright } from "@vitest/browser-playwright";
 import getPort from "get-port";
 import { defineProject } from "vitest/config";
 
-import { scanSuites } from "./src/namespaces/suites.ts";
 import { Backend, encodeBackends } from "./src/server/backend.ts";
 import {
 	navigate,
@@ -18,30 +17,35 @@ import {
 
 const BROWSERS = ["chromium", "firefox", "webkit"] as const;
 
-const suites = await scanSuites();
+const backendsSetup = [
+	{ name: "main", superadmins: "dev:root" },
+	{ name: "replicant-persistence" },
+	{ name: "telemetry", enableOtlp: true },
+	{ name: "vite-pages-dev", dev: true },
+];
 
 export const projects = await Promise.all(
 	BROWSERS.map(async (browser, index) => {
 		const vitePort = await getPort();
 		const backends = await Promise.all(
-			suites.map(async (suite) =>
+			backendsSetup.map(async ({ name, superadmins, enableOtlp, dev }) =>
 				Backend.make({
-					name: suite.name,
-					serverEntry: suite.serverEntry,
+					name,
+					serverEntry: path.join(
+						import.meta.dirname,
+						"src/server/backends",
+						`${name}.ts`,
+					),
 					port: await getPort(),
-					superadmins: suite.config.superadmins.join(","),
-					baseUrl: `http://localhost:${vitePort}/s/${suite.name}`,
-					otlpEndpoint: suite.config.collector
-						? `http://localhost:${await getPort()}`
-						: "",
-					dev: suite.config.dev,
-					suiteDir: suite.config.dev
-						? path.join(
-								import.meta.dirname,
-								".temp",
-								`${suite.name}-${browser}`,
-							)
-						: suite.dir,
+					superadmins: superadmins ?? "",
+					baseUrl: `http://localhost:${vitePort}/s/${name}`,
+					otlpEndpoint: enableOtlp ? `http://localhost:${await getPort()}` : "",
+					dev: dev ?? false,
+					suiteDir: path.join(
+						import.meta.dirname,
+						".temp",
+						`${name}-${browser}`,
+					),
 				}),
 			),
 		);

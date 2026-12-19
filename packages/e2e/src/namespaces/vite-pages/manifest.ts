@@ -13,7 +13,7 @@ export const pagesManifest = defineNamespace("e2e-vite-pages", {
 	},
 });
 
-export const parentManifest = defineNamespace("e2e-vite-pages-parent", {
+export const vitePagesManifest = defineNamespace("e2e-vite-pages-parent", {
 	page: definePages(pages),
 	replicant: {
 		value: {

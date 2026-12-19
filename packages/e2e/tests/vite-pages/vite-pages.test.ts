@@ -2,9 +2,9 @@ import { loadNamespace } from "@nodecg/client";
 import { assert, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { parentManifest } from "../../src/namespaces/vite-pages/manifest.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("vite-pages");
+const base = suiteBase("main");
 
 const framePage = (url: string) => {
 	const frame = document.createElement("iframe");
@@ -15,9 +15,9 @@ const framePage = (url: string) => {
 };
 
 test("the parent loads a child's component page", async () => {
-	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { pages } = root.children;
+	const { pages } = root.children.vitePages.children;
 
 	const frame = framePage(pages.page.dashboard.panel.url);
 
@@ -29,9 +29,9 @@ test("the parent loads a child's component page", async () => {
 });
 
 test("the parent loads a child's HTML page", async () => {
-	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { pages } = root.children;
+	const { pages } = root.children.vitePages.children;
 
 	const frame = framePage(pages.page.graphics.banner.url);
 
@@ -44,11 +44,12 @@ test("the parent loads a child's HTML page", async () => {
 });
 
 test("a page loads the namespace it is served from", async () => {
-	const root = await loadNamespace(parentManifest, { baseUrl: base });
+	const root = await loadNamespace(mainManifest, { baseUrl: base });
 	onTestFinished(root.dispose);
-	const { pages } = root.children;
+	const parent = root.children.vitePages;
+	const { pages } = parent.children;
 
-	const parentFrame = framePage(root.page.dashboard.value.url);
+	const parentFrame = framePage(parent.page.dashboard.value.url);
 	const childFrame = framePage(pages.page.dashboard.value.url);
 
 	await vi.waitFor(

@@ -39,7 +39,7 @@ export const nestSecondManifest = defineNamespace("e2e-nest-second", {
 	children: { time: nestTimeManifest },
 });
 
-export const nestManifest = defineNamespace("e2e-nest", {
+export const nestedNamespacesManifest = defineNamespace("e2e-nest", {
 	roles: {
 		operator: {
 			permission: [],

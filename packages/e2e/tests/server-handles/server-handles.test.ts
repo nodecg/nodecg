@@ -2,14 +2,15 @@ import { loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { fixtureManifest } from "../../src/shared/manifests.ts";
+import { mainManifest } from "../../src/shared/main-manifest.ts";
 
-const base = suiteBase("server-handles");
+const base = suiteBase("main");
 
 describe("entry-script namespace handles", () => {
 	test("a source change is mirrored by the entry script's handle subscription", async () => {
-		const ns = await loadNamespace(fixtureManifest, { baseUrl: base });
-		onTestFinished(ns.dispose);
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const ns = root.children.serverHandles;
 
 		await ns.replicant.mirrorSource.set(21);
 
