@@ -32,6 +32,7 @@ export const buildViteServer = Effect.fnUntraced(function* (options: {
 			createServer({
 				root: location.value.root,
 				configFile: location.value.configFile,
+				configLoader: 'native',
 				base: urlPath.join(basePath, options.prefix),
 				appType: options.spa ? "spa" : "mpa",
 				plugins: [
