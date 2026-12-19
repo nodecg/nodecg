@@ -1,10 +1,6 @@
 # NodeCG
 
-Experimental new version of NodeCG in active development from scratch
-
-## API
-
-### Philosophy
+New major version of NodeCG in active development with from-scratch API design:
 
 - Modular and extensible
 - Decoupled client-side that supports both browsers and servers
@@ -12,42 +8,72 @@ Experimental new version of NodeCG in active development from scratch
 - Immutable data structures and updates
 - TypeScript first and complete type safety
 
-### Draft
+## API
+
+### Terminology and Equivalent v2 features
+
+- Namespace: (new in v3, replaces "bundle") modular group of related replicants, server-side logic, and frontend pages
+  - Replicant: shared state across server and clients
+  - Computed: (new in v3) reactive value based on replicants and other computed values
+  - RPC: (new in v3, replaces `sendMessage` and `listenFor`) remote call to server-side logic from client or other namespace with request and response payloads
+  - Topic: (new in v3, replaces `sendMessage` and `listenFor`) publish-subscribe mechanism with no response
+  - Role: (new in v3) defines a set of permissions for users
+    - "everyone": anyone including unauthenticated users
+    - "member": all authenticated users with at least one role assigned
+    - "admin": reserved role for full permission
+    - "superadmin": admin that can make another user an admin
+  - Custom Route: (replaces `mount`) additional HTTP endpoint with custom request handling logic
+  - Page: (replaces `dashboardPanels` and `graphics` in package.json) list of pages served by the namespace
+  - Child: (replaces `bundleDependencies` in package.json) dependency namespace that is loaded automatically alongside and becomes accessible
+  - Shared: (new in v3) marks namespace as singleton, and any parent namespace shares the same state
+- Manifest: (replaces schemas, "nodecg" in package.json) contract of the namespace, returned by `defineNamespace`, and shared between server and clients
+- Implementation: (replaces extensions) server-side logic that fulfills the manifest
+
+### Overview
 
 ```ts
-const roles = defineRoles({
-  judge: {
-    description: "Judge standing next to the players",
-    permission: ["all"], // Or "replicant-read" | "replicant-write" | "computed-read" | "topic-subscribe" | "topic-publish"
+// shared/manifest.ts
+import { defineNamespace } from "@nodecg/core";
+import { Schema } from "effect";
+
+export const matchManifest = defineNamespace("match", {
+  roles: {
+    judge: {
+      description: "Judge standing next to the players",
+      permission: [
+        "replicant-read",
+        "replicant-write",
+        "computed-read",
+        "topic-publish",
+      ],
+    },
+    monitor: {
+      permission: ["replicant-read", "computed-read", "topic-subscribe"],
+    },
+    viewer: {
+      permission: ["replicant-read", "computed-read"],
+    },
   },
-  monitor: {
-    permission: ["replicant-read", "computed-read", "topic-subscribe"],
-  },
-  viewer: {
-    permission: ["replicant-read", "computed-read"],
+  principals: {
+    everyone: {
+      permission: ["replicant-read", "computed-read"],
+    },
   },
 
-  // Reserved role for all users by default
-  everyone: {
-    permission: ["replicant-read", "computed-read"],
-  },
-}); // Automatically adds "everyone" which means all users, no permissions
-
-const match = defineNamespace("match", {
   replicant: {
     score: {
       schema: Schema.Struct({ left: Schema.Number, right: Schema.Number }),
       permission: {
         read: {
-          deny: [roles.viewer],
+          deny: ["viewer"],
         },
       },
     },
     label: {
-      schema: Schema.NonEmptyTrimmedString,
+      schema: Schema.NonEmptyString,
       permission: {
         write: {
-          allow: [roles.monitor],
+          allow: ["monitor"],
         },
       },
     },
@@ -55,58 +81,60 @@ const match = defineNamespace("match", {
 
   computed: {
     winning: {
-      schema: Schema.OptionFromNullOr(Schema.Literal("left", "right")),
+      schema: Schema.NullOr(Schema.Literals(["left", "right"])),
       permission: {
         read: {
-          deny: [roles.judge],
+          deny: ["judge"],
         },
       },
     },
   },
 
-  // Not yet
-  data: {
-    upcoming: {
-      schema: Schema.Array(Schema.Struct({ id: Schema.UUID /* ... */ })),
-    },
-  },
   topic: {
     start: {
       schema: Schema.Boolean,
       permission: {
-        subscribe: {
-          deny: [roles.viewer],
+        read: {
+          deny: ["viewer"],
         },
       },
     },
   },
 });
 
-// Server-side
-const match = implementNamespace(match, {
+// server/main.ts
+import { implementNamespace, loadNamespace } from "@nodecg/server";
+
+import { matchManifest } from "../shared/manifest.ts";
+
+const match = implementNamespace(matchManifest, {
   seedReplicant: {
     score: () => ({ left: 0, right: 0 }),
     label: () => "Match 1",
   },
   implementComputed: {
-    winning: (sources) => {
-      const leftAdvantage = sources.score.left - sources.score.right;
+    winning: (ctx) => {
+      const score = ctx.replicant.score.get();
+      const leftAdvantage = score.left - score.right;
       return leftAdvantage > 0 ? "left" : leftAdvantage < 0 ? "right" : null;
     },
   },
 });
 
-loadNamespace(match);
+const loaded = await loadNamespace(match);
+loaded.start();
 
-// Client-side
-const match = loadNamespace(match);
+// browser/graphics/match.ts
+const match = await loadNamespace(matchManifest);
 
 match.replicant.label.subscribe((label) => {
   dom.innerText = label;
 });
 ```
 
-### Shared Replicant
+### Feature Roadmap and Examples
+
+#### Replicant
 
 - ✅ Replicant is declarative: defined in one place with name and schema
 
@@ -298,13 +326,13 @@ match.replicant.label.subscribe((label) => {
 - 🚧 External webhook registration for replicant updates
 - 🚧 Cross instance replicant sharing
 
-#### Replicant Schema
+##### Replicant Schema
 
 - ✅ Effect Schema
 - ✅ Standard Schema v1 (Zod, Valibot, etc)
 - ✅ JSON Schema
 
-### Messaging
+#### Messaging
 
 - ✅ Topics fan out message with no reply
 
@@ -361,29 +389,29 @@ match.replicant.label.subscribe((label) => {
 
 - 🚧 Per-RPC typed error schema (`{ request, response, error }`)
 
-### 🚧 Data
+#### 🚧 Data
 
 For datasets too large to keep in memory. Unlike Replicant, which is mirrored in memory and read synchronously, Data is read and written asynchronously, straight from the store, and never kept in-memory permanently.
 
-### Data Persistence
+#### Data Persistence
 
 - ✅ Data persistence is abstracted and can be implemented for any storage backend
 - ✅ Default data persistence is SQLite for system data, and JSON files for Replicant
 
-### Authentication
+#### Authentication
 
 - ✅ User login via pluggable OAuth/OIDC providers with session cookies
 - ✅ External integrations authenticate with API keys
 - 🚧 OAuth client-credentials token exchange for integrations
 
-### Authorization
+#### Authorization
 
 - ✅ Per-field permission enforcement at every transport from each field's declared role/principal rules
 - ✅ Role reporting: `me()` returns the caller's held roles per namespace path
 - 🚧 Per-field access evaluated client-side from the shared manifest
 - ✅ Role assignment: admins grant and revoke roles, and export or import every assignment as one document
 
-### ✅ Frontend serving
+#### ✅ Frontend serving
 
 - Each namespace serves its own frontend files from the same origin under `/namespaces/{path}/` with key path written with dots
   - built static directory in production
@@ -402,7 +430,7 @@ For datasets too large to keep in memory. Unlike Replicant, which is mirrored in
   root.children.scoreboard.page.graphics.overlay.url; // /namespaces/root.scoreboard/graphics/overlay.html
   ```
 
-### ✅ Custom routes
+#### ✅ Custom routes
 
 - A namespace can declare custom HTTP routes, served under `/custom/namespaces/{path}/{name}/`
   ```ts
@@ -420,7 +448,7 @@ For datasets too large to keep in memory. Unlike Replicant, which is mirrored in
   ```
 - Libraries like srvx can be used to implement the routes with Express middlewares
 
-### ✅ Server configuration
+#### ✅ Server configuration
 
 The server reads its settings from environment variables.
 
@@ -437,11 +465,11 @@ The server reads its settings from environment variables.
 | `NODECG_SUPERADMINS`            | none                      | superadmins, as comma-separated `provider:subject` pairs                      |
 | `NODECG_SUPERADMIN_CLAIM_TOKEN` | none                      | a secret of 16 characters or more that lets a logged-in user claim superadmin |
 
-### 🚧 Asset storage
+#### 🚧 Asset storage
 
 - Operator-managed media (images/videos/audio): upload/list/delete with a reactive metadata index that graphics subscribe to
 
-### 🚧 Outdated Client Detection
+#### 🚧 Outdated Client Detection
 
 ## Development
 
