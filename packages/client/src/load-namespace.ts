@@ -15,6 +15,8 @@ import {
 	customRoutePath,
 	type FileSafeName,
 	formatField,
+	makeNamespaceLogger,
+	type NamespaceLogger,
 	NamespacePath,
 	type PageGroup,
 	pagePath,
@@ -877,6 +879,7 @@ const adaptNamespace = <
 		customRoute: fields.customRoute,
 		page: fields.page,
 		children,
+		logger: makeNamespaceLogger(services, namespace),
 	};
 };
 
@@ -919,6 +922,7 @@ export interface LoadedNamespace<
 			InferNamespace<S["children"][K]>["pages"]
 		>;
 	};
+	readonly logger: NamespaceLogger;
 }
 
 export type LoadedRoot<
@@ -982,8 +986,16 @@ export async function loadNamespace<
 			Effect.onError(() => runtime.disposeEffect),
 		),
 	);
-	const { replicant, computed, topic, rpc, customRoute, page, children } =
-		root.loaded;
+	const {
+		replicant,
+		computed,
+		topic,
+		rpc,
+		customRoute,
+		page,
+		children,
+		logger,
+	} = root.loaded;
 
 	return {
 		replicant,
@@ -993,6 +1005,7 @@ export async function loadNamespace<
 		customRoute,
 		page,
 		children,
+		logger,
 		auth: adaptAuthClient(runtime, Effect.succeed(auth)),
 		reportError: (error) => {
 			runtime.runFork(

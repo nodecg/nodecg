@@ -17,6 +17,7 @@ export {
 	GlobalRoleName,
 	type Identity,
 	type LoginAttempt,
+	type NamespaceLogger,
 	NamespacePath,
 	Role,
 	ServiceAccountId,

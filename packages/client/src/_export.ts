@@ -46,6 +46,7 @@ export {
 	type Identity,
 	type LoginProvider,
 	type MePayload,
+	type NamespaceLogger,
 	type Role,
 	type Updater,
 } from "@nodecg/internal";

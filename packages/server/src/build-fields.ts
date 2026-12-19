@@ -1,6 +1,7 @@
 import type { WidestNamespaceFields, NamespaceManifest } from "@nodecg/core";
 import {
 	CurrentIdentity,
+	makeNamespaceLogger,
 	manifestRolesKey,
 	type NamespacePath,
 	ServerIdentity,
@@ -45,6 +46,7 @@ import type {
 	TopicFieldManifestLambda,
 } from "./field-lambdas.ts";
 import type {
+	ChildComputeContext,
 	ComputeContext,
 	CrossNamespaceHandle,
 	NamespaceOptions,
@@ -132,7 +134,7 @@ export const buildFields = Effect.fn("buildFields")(function* <
 	manifest: NamespaceManifest<string, S, string>,
 	options: NamespaceOptions<S> | undefined,
 	children: {
-		readonly compute: ComputeContext<
+		readonly compute: ChildComputeContext<
 			S["replicant"],
 			S["computed"],
 			S["children"]
@@ -165,29 +167,6 @@ export const buildFields = Effect.fn("buildFields")(function* <
 		S["children"]
 	>;
 
-	let ownComputedAccessors: OwnComputeContext["computed"] | undefined;
-	const computeContext: OwnComputeContext = {
-		replicant: mapValues<ReplicantFieldEffectLambda, FieldReadLambda>(
-			(field) => ({
-				get: () =>
-					field[fieldInternal].getResult(serverIdentity).pipe(
-						Result.getOrElse((failure) => {
-							throw new FieldReadError({ failure });
-						}),
-					),
-			}),
-		)(replicant),
-		get computed() {
-			if (typeof ownComputedAccessors === "undefined") {
-				throw new Error(
-					"computed accessors are not available while the namespace is being built",
-				);
-			}
-			return ownComputedAccessors;
-		},
-		children: children.compute,
-	};
-
 	const computed = yield* zipEffectValues<
 		ComputedFieldManifestLambda,
 		ComputeFnLambda,
@@ -206,16 +185,35 @@ export const buildFields = Effect.fn("buildFields")(function* <
 		),
 	);
 
-	ownComputedAccessors = mapValues<ComputedFieldEffectLambda, FieldReadLambda>(
-		(field) => ({
-			get: () =>
-				field[fieldInternal].getResult(serverIdentity).pipe(
-					Result.getOrElse((failure) => {
-						throw new FieldReadError({ failure });
-					}),
-				),
-		}),
-	)(computed);
+	const childComputeContext: ChildComputeContext<
+		S["replicant"],
+		S["computed"],
+		S["children"]
+	> = {
+		replicant: mapValues<ReplicantFieldEffectLambda, FieldReadLambda>(
+			(field) => ({
+				get: () =>
+					field[fieldInternal].getResult(serverIdentity).pipe(
+						Result.getOrElse((failure) => {
+							throw new FieldReadError({ failure });
+						}),
+					),
+			}),
+		)(replicant),
+		computed: mapValues<ComputedFieldEffectLambda, FieldReadLambda>(
+			(field) => ({
+				get: () =>
+					field[fieldInternal].getResult(serverIdentity).pipe(
+						Result.getOrElse((failure) => {
+							throw new FieldReadError({ failure });
+						}),
+					),
+			}),
+		)(computed),
+		children: children.compute,
+	};
+	const logger = makeNamespaceLogger(fieldServices, namespace);
+	const computeContext: OwnComputeContext = { ...childComputeContext, logger };
 
 	const topic = yield* mapEffectValues<
 		TopicFieldManifestLambda,
@@ -227,6 +225,7 @@ export const buildFields = Effect.fn("buildFields")(function* <
 	const rpcContext: RpcContext<S> = {
 		...fieldAccessors(fieldServices)({ replicant, computed, topic }),
 		children: children.rpc,
+		logger,
 	};
 
 	const rpc = yield* zipEffectValues<
@@ -241,7 +240,7 @@ export const buildFields = Effect.fn("buildFields")(function* <
 
 	return {
 		fields: { replicant, computed, topic, rpc },
-		computeContext,
+		childComputeContext,
 		fieldServices,
 	};
 });

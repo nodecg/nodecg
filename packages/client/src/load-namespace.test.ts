@@ -3,6 +3,7 @@ import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace, definePages } from "@nodecg/core";
 import {
 	FieldValueMessage,
+	type NamespaceLogger,
 	ReplicantSnapshotMessage,
 	type ServerMessage,
 	SubscribeRejectedMessage,
@@ -1626,6 +1627,23 @@ describe("loadNamespace (Promise wrapper)", () => {
 				[10, 6],
 			]),
 		);
+	});
+
+	it("has a logger", async () => {
+		const loaded = await loadNamespace(defineNamespace("root", {}), {
+			fieldTransport: () => createTransportStub().stub,
+			messageChannel: () => createMessageChannelStub().stub,
+		});
+		onTestFinished(() => loaded.dispose());
+
+		expectTypeOf(loaded.logger).toEqualTypeOf<NamespaceLogger>();
+		expect(loaded.logger).toEqual({
+			trace: expect.any(Function),
+			debug: expect.any(Function),
+			info: expect.any(Function),
+			warn: expect.any(Function),
+			error: expect.any(Function),
+		});
 	});
 });
 

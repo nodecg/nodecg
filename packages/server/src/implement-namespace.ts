@@ -10,6 +10,7 @@ import type {
 } from "@nodecg/core";
 import type {
 	Identity,
+	NamespaceLogger,
 	NamespacePath,
 	PageGroup,
 	Updater,
@@ -27,7 +28,7 @@ export type SeedReplicant<out Replicant extends Record<string, unknown>> = {
 	readonly [K in keyof Replicant & string]: () => Replicant[K];
 };
 
-export type ComputeContext<
+export type ChildComputeContext<
 	out Replicant extends Record<string, unknown>,
 	out Computed extends Record<string, unknown>,
 	out Children extends WidestNamespaceManifests,
@@ -43,12 +44,35 @@ export type ComputeContext<
 		};
 	};
 	readonly children: {
-		readonly [K in keyof Children & string]: ComputeContext<
+		readonly [K in keyof Children & string]: ChildComputeContext<
 			InferNamespace<Children[K]>["fields"]["replicant"],
 			InferNamespace<Children[K]>["fields"]["computed"],
 			InferNamespace<Children[K]>["fields"]["children"]
 		>;
 	};
+};
+
+export type ComputeContext<
+	out Replicant extends Record<string, unknown>,
+	out Computed extends Record<string, unknown>,
+	out Children extends WidestNamespaceManifests,
+> = {
+	readonly replicant: ChildComputeContext<
+		Replicant,
+		Computed,
+		Children
+	>["replicant"];
+	readonly computed: ChildComputeContext<
+		Replicant,
+		Computed,
+		Children
+	>["computed"];
+	readonly children: ChildComputeContext<
+		Replicant,
+		Computed,
+		Children
+	>["children"];
+	readonly logger: NamespaceLogger;
 };
 
 export type ImplementComputed<
@@ -116,6 +140,7 @@ export interface LoadedNamespace<S extends WidestNamespaceFields> {
 			InferNamespace<S["children"][K]>["fields"]
 		>;
 	};
+	readonly logger: NamespaceLogger;
 }
 
 export type OnLoadContext<S extends WidestNamespaceFields> =
@@ -176,6 +201,7 @@ export type CrossNamespaceHandle<S extends WidestNamespaceFields> =
 export type RpcContext<S extends WidestNamespaceFields> =
 	RpcFieldAccessors<S> & {
 		readonly children: CrossNamespaceHandle<S>["children"];
+		readonly logger: NamespaceLogger;
 	};
 
 export type ImplementRpc<S extends WidestNamespaceFields> = {

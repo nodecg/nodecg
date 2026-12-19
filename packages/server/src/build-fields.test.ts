@@ -6,6 +6,7 @@ import {
 	User,
 	UserId,
 	RoleName,
+	type NamespaceLogger,
 	ServerIdentity,
 } from "@nodecg/internal";
 import { Effect, Layer, Schema, Stream } from "effect";
@@ -165,6 +166,46 @@ describe("compute fn contract", () => {
 			expect(error.cause).toEqual(new Error("boom"));
 		}),
 	);
+
+	test(
+		"ctx has a logger",
+		Effect.gen(function* () {
+			let logger: NamespaceLogger | undefined;
+			const { fields } = yield* buildNamespace(
+				[manifest.namespace],
+				implementNamespace(manifest, {
+					seedReplicant: { games: () => [] },
+					implementComputed: {
+						firstGameId: (ctx) => {
+							expectTypeOf(ctx.logger).toEqualTypeOf<NamespaceLogger>();
+							logger = ctx.logger;
+							return null;
+						},
+					},
+				}),
+				{},
+			);
+
+			yield* fields.computed.firstGameId.get();
+
+			expect(logger).toEqual({
+				trace: expect.any(Function),
+				debug: expect.any(Function),
+				info: expect.any(Function),
+				warn: expect.any(Function),
+				error: expect.any(Function),
+			});
+		}),
+	);
+
+	test(
+		"a child in ctx has no logger",
+		Effect.sync(() => {
+			expectTypeOf<
+				ComputeContext<{}, {}, { child: typeof manifest }>["children"]["child"]
+			>().not.toHaveProperty("logger");
+		}),
+	);
 });
 
 describe("computed-on-computed via ctx.computed", () => {
@@ -300,7 +341,7 @@ describe("rpc ctx", () => {
 		computed: { doubled: { schema: Schema.Finite } },
 		topic: { cheer: { schema: Schema.String } },
 		rpc: {
-			bump: {
+			run: {
 				schema: { request: Schema.Finite, response: Schema.Finite },
 				permission: { write: { everyone: "allow" } },
 			},
@@ -316,14 +357,14 @@ describe("rpc ctx", () => {
 	}>;
 
 	const load = (
-		bump: (request: number, ctx: Ctx) => Promise<number> | number,
+		handler: (request: number, ctx: Ctx) => Promise<number> | number,
 	) =>
 		buildNamespace(
 			[manifest.namespace],
 			implementNamespace(manifest, {
 				seedReplicant: { count: () => 0 },
 				implementComputed: { doubled: (ctx) => ctx.replicant.count.get() * 2 },
-				implementRpc: { bump },
+				implementRpc: { run: handler },
 			}),
 			{},
 		);
@@ -336,15 +377,37 @@ describe("rpc ctx", () => {
 			const { fields } = yield* load(async (request, ctx) => {
 				await ctx.replicant.count.set(ctx.replicant.count.get() + request);
 				await ctx.replicant.count.update((count) => count + 1);
-				await ctx.topic.cheer.publish("bumped");
+				await ctx.topic.cheer.publish("hi");
 				return ctx.computed.doubled.get();
 			});
 
-			const result = yield* fields.rpc.bump.call(5);
+			const result = yield* fields.rpc.run.call(5);
 
 			expect(yield* fields.replicant.count.get()).toBe(6);
-			expect(publish).toHaveBeenCalledWith(["ns"], "cheer", "bumped");
+			expect(publish).toHaveBeenCalledWith(["ns"], "cheer", "hi");
 			expect(result).toBe(12);
+		}),
+	);
+
+	test(
+		"ctx has a logger",
+		Effect.gen(function* () {
+			let logger: NamespaceLogger | undefined;
+			const { fields } = yield* load((request, ctx) => {
+				expectTypeOf(ctx.logger).toEqualTypeOf<NamespaceLogger>();
+				logger = ctx.logger;
+				return request;
+			});
+
+			yield* fields.rpc.run.call(5);
+
+			expect(logger).toEqual({
+				trace: expect.any(Function),
+				debug: expect.any(Function),
+				info: expect.any(Function),
+				warn: expect.any(Function),
+				error: expect.any(Function),
+			});
 		}),
 	);
 });

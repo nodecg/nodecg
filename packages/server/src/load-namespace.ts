@@ -474,6 +474,7 @@ export const loadNamespaceEffect = Effect.fn(
 				topic: loaded.topic,
 				rpc: loaded.rpc,
 				children: loaded.children,
+				logger: loaded.logger,
 				start,
 			};
 		}).pipe(Effect.provide(internalServices));
@@ -537,12 +538,13 @@ export const loadNamespace = <
 				Effect.onError(() => runtime.disposeEffect),
 			),
 		)
-		.then(({ replicant, computed, topic, rpc, children, start }) => ({
+		.then(({ replicant, computed, topic, rpc, children, logger, start }) => ({
 			replicant,
 			computed,
 			topic,
 			rpc,
 			children,
+			logger,
 			start: () =>
 				NodeRuntime.runMain(start, {
 					teardown: (exit, onExit) =>

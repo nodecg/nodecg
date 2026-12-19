@@ -6,6 +6,7 @@ import type {
 import {
 	CurrentIdentity,
 	formatField,
+	makeNamespaceLogger,
 	NamespacePath,
 	ServerIdentity,
 } from "@nodecg/internal";
@@ -48,7 +49,7 @@ import type {
 	TopicFieldLambda,
 } from "./field-lambdas.ts";
 import type {
-	ComputeContext,
+	ChildComputeContext,
 	CrossNamespaceHandle,
 	ImplementedNamespace,
 	LoadedNamespace,
@@ -66,7 +67,7 @@ export class MissingReplicantSeed extends Schema.TaggedError<MissingReplicantSee
 }
 
 export interface NamespaceHandles<S extends WidestNamespaceFields> {
-	readonly compute: ComputeContext<
+	readonly compute: ChildComputeContext<
 		S["replicant"],
 		S["computed"],
 		S["children"]
@@ -79,8 +80,8 @@ export interface NamespaceHandlesLambda extends HKT.TypeLambda {
 	readonly type: NamespaceHandles<InferNamespace<this["Target"]>["fields"]>;
 }
 
-interface ComputeContextLambda extends HKT.TypeLambda {
-	readonly type: ComputeContext<
+interface ChildComputeContextLambda extends HKT.TypeLambda {
+	readonly type: ChildComputeContext<
 		InferNamespace<this["Target"]>["fields"]["replicant"],
 		InferNamespace<this["Target"]>["fields"]["computed"],
 		InferNamespace<this["Target"]>["fields"]["children"]
@@ -112,7 +113,7 @@ export const buildNamespace = Effect.fn("buildNamespace")(function* <
 		}
 	}
 
-	const compute = mapValues<NamespaceHandlesLambda, ComputeContextLambda>(
+	const compute = mapValues<NamespaceHandlesLambda, ChildComputeContextLambda>(
 		(child) => child.compute,
 	)(children);
 	const rpc = mapValues<NamespaceHandlesLambda, CrossNamespaceHandleLambda>(
@@ -122,7 +123,7 @@ export const buildNamespace = Effect.fn("buildNamespace")(function* <
 		(child) => child.loaded,
 	)(children);
 
-	const { fields, computeContext, fieldServices } = yield* buildFields(
+	const { fields, childComputeContext, fieldServices } = yield* buildFields(
 		namespace,
 		manifest,
 		impl,
@@ -135,7 +136,7 @@ export const buildNamespace = Effect.fn("buildNamespace")(function* <
 		>(Context.omit(Tracer.ParentSpan)),
 	);
 	const handles: NamespaceHandles<S> = {
-		compute: computeContext,
+		compute: childComputeContext,
 		rpc: makeCrossNamespaceHandle(fieldServices, fields, rpc),
 		loaded: adaptNamespace(
 			namespace,
@@ -247,6 +248,7 @@ const adaptNamespace = <S extends WidestNamespaceFields>(
 			(field) => (request) => runPromise(field.call(request).pipe(asServer)),
 		)(built.rpc),
 		children,
+		logger: makeNamespaceLogger(services, namespace),
 	};
 	return loaded;
 };

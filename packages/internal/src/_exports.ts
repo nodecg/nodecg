@@ -74,6 +74,10 @@ export {
 	sharedNamespaceSegment,
 } from "./models/namespace-path.ts";
 export {
+	makeNamespaceLogger,
+	type NamespaceLogger,
+} from "./namespace-logger.ts";
+export {
 	DeclarablePrincipalNameSchema,
 	Principal,
 	PRINCIPAL,

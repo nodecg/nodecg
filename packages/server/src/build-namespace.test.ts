@@ -1,8 +1,12 @@
 import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace } from "@nodecg/core";
-import { CurrentIdentity, ServerIdentity } from "@nodecg/internal";
+import {
+	CurrentIdentity,
+	type NamespaceLogger,
+	ServerIdentity,
+} from "@nodecg/internal";
 import { Effect, Exit, Layer, Schema, Scope } from "effect";
-import { describe, expect, vi } from "vitest";
+import { describe, expect, expectTypeOf, vi } from "vitest";
 import { z } from "zod";
 
 import { buildNamespace } from "./build-namespace.ts";
@@ -150,6 +154,26 @@ describe("loaded handle", () => {
 			yield* Effect.promise(() =>
 				vi.waitFor(() => expect(received).toEqual([3, 8])),
 			);
+		}),
+	);
+
+	test(
+		"has a logger",
+		Effect.gen(function* () {
+			const { handles } = yield* buildNamespace(
+				["ns"],
+				implementNamespace(defineNamespace("ns", {}), {}),
+				{},
+			);
+
+			expectTypeOf(handles.loaded.logger).toEqualTypeOf<NamespaceLogger>();
+			expect(handles.loaded.logger).toEqual({
+				trace: expect.any(Function),
+				debug: expect.any(Function),
+				info: expect.any(Function),
+				warn: expect.any(Function),
+				error: expect.any(Function),
+			});
 		}),
 	);
 
