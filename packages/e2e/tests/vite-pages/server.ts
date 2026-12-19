@@ -15,7 +15,6 @@ process.on("exit", () => {
 await build({
 	configFile: path.join(import.meta.dirname, "vite.config.ts"),
 	logLevel: "silent",
-	base: "./",
 	build: { outDir: pagesDir, emptyOutDir: true },
 });
 

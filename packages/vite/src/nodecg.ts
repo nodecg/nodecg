@@ -17,18 +17,6 @@ export type Mount = (module: {
 
 const rootElementId = "nodecg-root";
 
-const htmlTemplate = `<!doctype html>
-<html>
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	</head>
-	<body>
-		<div id="${rootElementId}"></div>
-	</body>
-</html>
-`;
-
 const collectPages = ({
 	root,
 	mounts,
@@ -125,6 +113,17 @@ export function nodecg(options: {
 	readonly mount: Readonly<Record<string, Mount>>;
 }): Plugin {
 	const mounts = new Map(Object.entries(options.mount));
+	const htmlTemplate = `<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	</head>
+	<body>
+		<div id="${rootElementId}"></div>
+	</body>
+</html>
+`;
 
 	let root: string;
 	let relativeBase: boolean;
@@ -142,6 +141,7 @@ export function nodecg(options: {
 			const userRenderBuiltUrl = config.experimental?.renderBuiltUrl;
 
 			return {
+				base: config.base ?? "./",
 				input: Object.fromEntries(
 					pages.groups.flatMap(({ groupName, folder, names }) =>
 						names.map((name) => [
@@ -170,7 +170,6 @@ export function nodecg(options: {
 		},
 
 		configResolved(config) {
-			// Vite resolves relative base to "./": https://vite.dev/guide/build#relative-base
 			relativeBase = config.base === "./";
 		},
 

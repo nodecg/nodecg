@@ -70,7 +70,7 @@ test("builds each page into the project's dist", async () => {
 
 	const panel = readFileSync(path.join(dist, "dashboard/panel.html"), "utf8");
 	expect(panel).toContain('<div id="nodecg-root"></div>');
-	expect(panel).toContain('src="/assets/dashboard/panel.js"');
+	expect(panel).toContain('src="../assets/dashboard/panel.js"');
 	expect(
 		readFileSync(path.join(dist, "assets/dashboard/panel.js"), "utf8"),
 	).toContain('document.title = "mounted";');
@@ -80,10 +80,27 @@ test("builds each page into the project's dist", async () => {
 		"utf8",
 	);
 	expect(banner).toContain("<title>Top Banner</title>");
-	expect(banner).toContain('src="/assets/graphics/top-banner.js"');
+	expect(banner).toContain('src="../assets/graphics/top-banner.js"');
 	expect(
 		readFileSync(path.join(dist, "assets/graphics/top-banner.js"), "utf8"),
 	).toContain('console.log("top banner");');
+});
+
+test("keeps the config's own base", async () => {
+	const project = copyFixture("base");
+	await build({
+		root: project,
+		configFile: false,
+		logLevel: "silent",
+		base: "/overlay/",
+		plugins: [nodecg({ mount: { tsx: stubMount() } })],
+		build: {
+			rolldownOptions: { output: { entryFileNames: "assets/[name].js" } },
+		},
+	});
+	expect(
+		readFileSync(path.join(project, "dist/dashboard/panel.html"), "utf8"),
+	).toContain('src="/overlay/assets/dashboard/panel.js"');
 });
 
 test("builds the config's own input beside the pages", async () => {
@@ -177,19 +194,19 @@ test("refuses a stale pages module under CI", async () => {
 	vi.stubEnv("CI", "true");
 	const project = copyFixture("stale-pages-module");
 	const file = path.join(project, "src/pages.gen.ts");
-	const written = readFileSync(file, "utf8");
+	const pagesModule = readFileSync(file, "utf8");
 	await expect(buildProject(project, stubMount())).rejects.toThrow(
 		`${file} does not match the page files`,
 	);
-	expect(readFileSync(file, "utf8")).toBe(written);
+	expect(readFileSync(file, "utf8")).toBe(pagesModule);
 });
 
 test("keeps a pages module that differs only in formatting", async () => {
 	const project = copyFixture("formatted-pages-module");
 	const file = path.join(project, "src/pages.gen.ts");
-	const written = readFileSync(file, "utf8");
+	const pagesModule = readFileSync(file, "utf8");
 	await buildProject(project, stubMount());
-	expect(readFileSync(file, "utf8")).toBe(written);
+	expect(readFileSync(file, "utf8")).toBe(pagesModule);
 });
 
 test("accepts a pages module that differs only in formatting under CI", async () => {
