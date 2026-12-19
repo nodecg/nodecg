@@ -3,7 +3,7 @@ import { assert, expect, onTestFailed, onTestFinished, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { pagesDevManifest } from "../../src/servers/vite-pages-dev/manifest.ts";
+import { pagesDevManifest } from "../../src/namespaces/vite-pages-dev/manifest.ts";
 
 const framePage = (url: string) => {
 	const frame = document.createElement("iframe");

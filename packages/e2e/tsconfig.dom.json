@@ -6,8 +6,8 @@
 	},
 	"include": [
 		"./src/client",
+		"./src/namespaces/*/src/browser",
 		"./tests/**/*.test.ts",
-		"./tests/**/*.test.tsx",
-		"./src/servers/*/src/browser"
+		"./tests/**/*.test.tsx"
 	]
 }

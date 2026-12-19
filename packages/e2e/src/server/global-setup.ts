@@ -19,28 +19,13 @@ import {
 } from "effect";
 import type { TestProject } from "vitest/node";
 
+import { type Backend, decodeBackends } from "./backend.ts";
 import {
 	Restarted,
 	RestartError,
 	restartChannelName,
 	RestartRequest,
 } from "./restart-channel.ts";
-
-const BackendSchema = Schema.Struct({
-	name: Schema.String,
-	serverEntry: Schema.String,
-	port: Schema.Int,
-	superadmins: Schema.String,
-	baseUrl: Schema.String,
-	otlpEndpoint: Schema.String,
-	dev: Schema.Boolean,
-	suiteDir: Schema.String,
-});
-export type Backend = typeof BackendSchema.Type;
-
-export const decodeBackends = Schema.decodeUnknownSync(
-	Schema.fromJsonString(Schema.Array(BackendSchema)),
-);
 
 const isRestartRequest = Schema.is(RestartRequest);
 

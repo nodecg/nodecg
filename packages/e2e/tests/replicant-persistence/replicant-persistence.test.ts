@@ -3,7 +3,7 @@ import { describe, expect, onTestFinished, test } from "vitest";
 import { commands } from "vitest/browser";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { persistenceManifest } from "../../src/servers/replicant-persistence/manifest.ts";
+import { persistenceManifest } from "../../src/namespaces/replicant-persistence/manifest.ts";
 
 const base = suiteBase("replicant-persistence");
 

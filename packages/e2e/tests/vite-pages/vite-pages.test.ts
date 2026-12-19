@@ -2,7 +2,7 @@ import { loadNamespace } from "@nodecg/client";
 import { assert, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { parentManifest } from "../../src/servers/vite-pages/manifest.ts";
+import { parentManifest } from "../../src/namespaces/vite-pages/manifest.ts";
 
 const base = suiteBase("vite-pages");
 

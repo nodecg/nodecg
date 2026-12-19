@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import type { Page, WebSocket } from "playwright";
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
 
-import { decodeBackends } from "./global-setup.ts";
+import { decodeBackends } from "./backend.ts";
 import {
 	restartChannelName,
 	RestartReply,

@@ -2,7 +2,7 @@ import { derive, loadNamespace } from "@nodecg/client";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { suiteBase } from "../../src/client/suite-base.ts";
-import { computedChainManifest } from "../../src/servers/computed-chain/manifest.ts";
+import { computedChainManifest } from "../../src/namespaces/computed-chain/manifest.ts";
 
 const base = suiteBase("computed-chain");
 

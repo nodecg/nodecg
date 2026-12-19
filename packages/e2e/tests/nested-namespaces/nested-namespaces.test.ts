@@ -6,7 +6,7 @@ import { suiteBase } from "../../src/client/suite-base.ts";
 import {
 	nestManifest,
 	nestTimeManifest,
-} from "../../src/servers/nested-namespaces/manifest.ts";
+} from "../../src/namespaces/nested-namespaces/manifest.ts";
 
 const base = suiteBase("nested-namespaces");
 const { createUser, grantAsAdmin, login, logout } = makeAuthHelpers(base);
