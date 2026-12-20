@@ -87,6 +87,7 @@ const forkServer = Effect.fn(function* (backend: Backend, dataDir: string) {
 					NODECG_SUPERADMINS: backend.superadmins,
 					OTEL_EXPORTER_OTLP_ENDPOINT: backend.otlpEndpoint,
 					NODECG_DEV: String(backend.dev),
+					NODECG_LOG_LEVEL: "warn",
 					E2E_SUITE_DIR: backend.suiteDir,
 				},
 				stdio: ["ignore", "inherit", "inherit", "ipc"],

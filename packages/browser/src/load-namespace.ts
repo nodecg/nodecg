@@ -18,6 +18,10 @@ export const loadNamespace = async <
 	Pages extends WidestPages,
 >(
 	manifest: TreeManifest<S, CustomRoutes, Pages>,
+	options?: Pick<
+		NonNullable<Parameters<typeof clientLoadNamespace>[1]>,
+		"logLevel"
+	>,
 ) => {
 	const runtime = ManagedRuntime.make(Path.layer);
 	const namespacePath = runtime.runSync(
@@ -26,5 +30,6 @@ export const loadNamespace = async <
 	return clientLoadNamespace(manifest, {
 		baseUrl: nodecgBase(),
 		namespacePath,
+		logLevel: options?.logLevel,
 	});
 };

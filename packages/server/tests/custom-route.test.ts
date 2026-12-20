@@ -1,15 +1,7 @@
 import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace } from "@nodecg/core";
 import { Authentication, Role, RoleName } from "@nodecg/internal";
-import {
-	Effect,
-	HashMap,
-	HashSet,
-	Layer,
-	Logger,
-	Redacted,
-	Schema,
-} from "effect";
+import { Effect, HashMap, HashSet, Layer, Redacted, Schema } from "effect";
 import { HttpBody } from "effect/http";
 import { describe, expect } from "vitest";
 
@@ -17,8 +9,6 @@ import { buildCustomRoutes } from "../src/build-custom-routes.ts";
 import { buildNamespace } from "../src/build-namespace.ts";
 import { implementNamespace } from "../src/implement-namespace.ts";
 import { NamespaceRegistryService } from "../src/namespace-registry.ts";
-import { BackendError } from "../src/services/repository/repository-errors.ts";
-import { SessionRepositoryService } from "../src/services/repository/session/session-repository.ts";
 import { UserRepositoryService } from "../src/services/repository/user/user-repository.ts";
 import {
 	buildClient,
@@ -303,35 +293,6 @@ describe("custom routes", () => {
 
 			const res = yield* client.get(routeUrl("broken"));
 			expect(res.status).toBe(500);
-		}),
-	);
-
-	test(
-		"logs an error and answers 500 when the caller lookup fails",
-		Effect.gen(function* () {
-			const sessions = yield* SessionRepositoryService;
-			const logs: Array<unknown> = [];
-			const logger = Logger.make(({ logLevel, message }) => {
-				logs.push({ logLevel, message });
-			});
-			const client = yield* buildClient.pipe(
-				Effect.provideService(SessionRepositoryService, {
-					create: sessions.create,
-					refreshTTL: sessions.refreshTTL,
-					revoke: sessions.revoke,
-					resolve: () => BackendError.make({ cause: "down" }),
-				}),
-				Effect.provide(Logger.layer([logger])),
-			);
-
-			const asOperator = yield* login(client, operator);
-
-			const res = yield* asOperator.get(routeUrl("caller"));
-			expect(res.status).toBe(500);
-			expect(logs).toContainEqual({
-				logLevel: "Error",
-				message: expect.arrayContaining(["Caller lookup failed"]),
-			});
 		}),
 	);
 });

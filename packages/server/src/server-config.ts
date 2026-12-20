@@ -1,3 +1,4 @@
+import { LogLevelSchema } from "@nodecg/internal";
 import { Config, Duration, Option, Schema, SchemaGetter } from "effect";
 
 const NonEmptyTrimmedString = Schema.String.check(
@@ -74,6 +75,12 @@ export const config = {
 	baseUrl,
 	dataDir: Config.String("DATA_DIR").pipe(Config.withDefault("data")),
 	dev: Config.Boolean("DEV").pipe(Config.withDefault(false)),
+	enableRequestLog: Config.Boolean("ENABLE_REQUEST_LOG").pipe(
+		Config.withDefault(false),
+	),
+	logLevel: Config.schema(LogLevelSchema, "LOG_LEVEL").pipe(
+		Config.withDefault("Info"),
+	),
 	loginAttemptTtl: Config.Duration("LOGIN_ATTEMPT_TTL").pipe(
 		Config.withDefault(Duration.minutes(10)),
 	),

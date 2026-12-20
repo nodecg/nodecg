@@ -699,6 +699,31 @@ describe("loadNamespace", () => {
 		};
 	});
 
+	test("logs at info and above by default", async () => {
+		const log = vi.spyOn(console, "log").mockReturnValue();
+		onTestFinished(() => log.mockRestore());
+
+		const { logger } = await loadNamespace(settings);
+		logger.debug("debug line");
+		logger.info("info line");
+
+		expect(log).toHaveBeenCalledWith(expect.stringContaining("info line"));
+		expect(log).not.toHaveBeenCalledWith(expect.stringContaining("debug line"));
+	});
+
+	test("logs at the level set by NODECG_LOG_LEVEL and above", async () => {
+		const log = vi.spyOn(console, "log").mockReturnValue();
+		onTestFinished(() => log.mockRestore());
+		vi.stubEnv("NODECG_LOG_LEVEL", "warn");
+
+		const { logger } = await loadNamespace(settings);
+		logger.info("info line");
+		logger.warn("warn line");
+
+		expect(log).toHaveBeenCalledWith(expect.stringContaining("warn line"));
+		expect(log).not.toHaveBeenCalledWith(expect.stringContaining("info line"));
+	});
+
 	test("seeds through the injected plain storage", async () => {
 		const storage = {
 			read: vi.fn<ReplicantRepository["read"]>((namespace, name) =>

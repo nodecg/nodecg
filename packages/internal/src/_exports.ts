@@ -64,6 +64,7 @@ export {
 	type UnsafeNameKeys,
 	type ValidateFileSafeName,
 } from "./models/file-safe-name.ts";
+export { LogLevelSchema } from "./models/log-level.ts";
 export { LoginAttempt } from "./models/login-attempt.ts";
 export {
 	formatField,

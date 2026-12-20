@@ -148,7 +148,6 @@ const reportBackendFailure = <A, E, R>(
 	>,
 ) =>
 	effect.pipe(
-		Effect.tapDefect((defect) => Effect.logError("Backend failed", defect)),
 		Effect.catchTag(["BackendError", "ConfigError", "PlatformError"], (error) =>
 			Effect.logError("Backend failed", error).pipe(
 				Effect.andThen(HttpApiError.InternalServerError.make()),
@@ -300,8 +299,8 @@ const AuthenticationGroupLive = HttpApiBuilder.group(
 								loginAttempt: loginAttempt.value,
 							})
 							.pipe(
-								Effect.tapCause((cause) =>
-									Effect.logError("Authentication callback failed", cause),
+								Effect.tapError((error) =>
+									Effect.logError("Authentication callback failed", error),
 								),
 								Effect.result,
 							);
@@ -357,8 +356,8 @@ const AuthenticationGroupLive = HttpApiBuilder.group(
 						const token = request.cookies[sessionCookieName];
 						if (typeof token !== "undefined") {
 							yield* revokeSession(token).pipe(
-								Effect.tapCause((cause) =>
-									Effect.logError("Logout failed", cause),
+								Effect.tapError((error) =>
+									Effect.logError("Logout failed", error),
 								),
 								Effect.catchTag("BackendError", () =>
 									HttpApiError.InternalServerError.make(),

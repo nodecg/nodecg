@@ -42,8 +42,8 @@ export const UserAuthenticationMiddlewareLive = Layer.effect(
 					const value = Redacted.value(credential);
 					const caller = yield* resolveSessionCaller(value).pipe(
 						Effect.provide(context),
-						Effect.tapCause((cause) =>
-							Effect.logError("Session lookup failed", cause),
+						Effect.tapError((error) =>
+							Effect.logError("Session lookup failed", error),
 						),
 						Effect.catchTag("BackendError", () =>
 							HttpApiError.InternalServerError.make(),
@@ -55,8 +55,8 @@ export const UserAuthenticationMiddlewareLive = Layer.effect(
 					if (Option.isSome(caller)) {
 						const isRenewed = yield* renewSession(value).pipe(
 							Effect.provide(context),
-							Effect.tapCause((cause) =>
-								Effect.logError("Session renewal failed", cause),
+							Effect.tapError((error) =>
+								Effect.logError("Session renewal failed", error),
 							),
 							Effect.catchTag(["BackendError", "ConfigError"], () =>
 								HttpApiError.InternalServerError.make(),
@@ -124,8 +124,8 @@ export const ServiceAccountAuthenticationMiddlewareLive = Layer.effect(
 					const value = Redacted.value(credential);
 					const caller = yield* resolveServiceAccountCaller(value).pipe(
 						Effect.provide(context),
-						Effect.tapCause((cause) =>
-							Effect.logError("API key lookup failed", cause),
+						Effect.tapError((error) =>
+							Effect.logError("API key lookup failed", error),
 						),
 						Effect.catchTag("BackendError", () =>
 							HttpApiError.InternalServerError.make(),

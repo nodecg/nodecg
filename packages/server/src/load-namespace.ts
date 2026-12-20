@@ -69,10 +69,12 @@ import {
 	type RegisteredNamespace,
 } from "./namespace-registry.ts";
 import { ReplicantStoreService } from "./replicant-store.ts";
+import { config } from "./server-config.ts";
 import {
 	disableTelemetryRouteTracing,
 	OtlpEnvironment,
 } from "./server/browser-telemetry.ts";
+import { logServerError } from "./server/log-server-error.ts";
 import { makeNodeHttpServer, reportReady } from "./server/node-http-server.ts";
 import { routes } from "./server/routes.ts";
 import { OperatingSystemService } from "./services/operating-system/operating-system.ts";
@@ -413,7 +415,11 @@ export const loadNamespaceEffect = Effect.fn(
 			});
 
 			const httpServer = yield* makeNodeHttpServer();
-			const serve = HttpRouter.serve(routes);
+			const enableRequestLog = yield* config.enableRequestLog;
+			const serve = HttpRouter.serve(routes, {
+				disableLogger: !enableRequestLog,
+				middleware: logServerError,
+			});
 			const ServerLive = (
 				typeof options?.onReady === "undefined"
 					? serve
@@ -514,7 +520,7 @@ export const loadNamespace = <
 			Layer.provideMerge(
 				Layer.merge(
 					Logger.layer([Logger.consolePretty()]),
-					Layer.succeed(References.MinimumLogLevel, "Warn"),
+					Layer.effect(References.MinimumLogLevel, config.logLevel),
 				),
 			),
 			Layer.provideMerge(

@@ -1645,6 +1645,37 @@ describe("loadNamespace (Promise wrapper)", () => {
 			error: expect.any(Function),
 		});
 	});
+
+	it("logs at the given level and above", async () => {
+		const log = vi.spyOn(console, "log").mockReturnValue();
+		onTestFinished(() => log.mockRestore());
+
+		const { logger, dispose } = await loadNamespace(
+			defineNamespace("root", {}),
+			{
+				logLevel: "warn",
+				fieldTransport: () => createTransportStub().stub,
+				messageChannel: () => createMessageChannelStub().stub,
+			},
+		);
+		onTestFinished(() => dispose());
+		logger.info("info line");
+		logger.warn("warn line");
+
+		const printed = log.mock.calls.flat();
+		expect(printed).toContain("warn line");
+		expect(printed).not.toContain("info line");
+	});
+
+	it("rejects an unknown log level", async () => {
+		const load = loadNamespace(defineNamespace("root", {}), {
+			logLevel: "wran",
+			fieldTransport: () => createTransportStub().stub,
+			messageChannel: () => createMessageChannelStub().stub,
+		});
+
+		await expect(load).rejects.toThrow('"wran" is not a log level');
+	});
 });
 
 describe("derivation over loaded fields", () => {

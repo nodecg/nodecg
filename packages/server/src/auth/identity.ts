@@ -93,6 +93,4 @@ export const resolveRequestIdentity = Effect.gen(function* () {
 	return getSessionIdentity(
 		yield* resolveSessionCaller(yield* readSessionToken),
 	);
-}).pipe(
-	Effect.tapCause((cause) => Effect.logError("Caller lookup failed", cause)),
-);
+});

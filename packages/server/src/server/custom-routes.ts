@@ -1,6 +1,10 @@
 import { customRoutePath } from "@nodecg/internal";
 import { Array, Effect, Match } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import {
+	HttpRouter,
+	HttpServerRespondable,
+	HttpServerResponse,
+} from "effect/http";
 
 import { resolveRequestIdentity } from "../auth/identity.ts";
 import type { CustomRoute } from "../build-custom-routes.ts";
@@ -9,17 +13,19 @@ import { NamespaceRegistryService } from "../namespace-registry.ts";
 const handleRequest = Effect.fn(function* (route: CustomRoute) {
 	const caller = yield* resolveRequestIdentity;
 	return yield* route.handle(caller).pipe(
-		Effect.catchTag("FieldPermissionDenied", () =>
-			Effect.succeed(
-				HttpServerResponse.empty({
-					status: Match.value(caller).pipe(
-						Match.tag("anonymous", () => 404),
-						Match.tag("user", "serviceAccount", () => 403),
-						Match.exhaustive,
-					),
-				}),
-			),
-		),
+		Effect.catchTags({
+			FieldPermissionDenied: () =>
+				Effect.succeed(
+					HttpServerResponse.empty({
+						status: Match.value(caller).pipe(
+							Match.tag("anonymous", () => 404),
+							Match.tag("user", "serviceAccount", () => 403),
+							Match.exhaustive,
+						),
+					}),
+				),
+			HttpServerError: HttpServerRespondable.toResponse,
+		}),
 	);
 });
 

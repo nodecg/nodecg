@@ -40,6 +40,7 @@ import {
 	FiberSet,
 	type HKT,
 	Layer,
+	type LogLevel,
 	ManagedRuntime,
 	Match,
 	Option,
@@ -53,7 +54,7 @@ import {
 	Tracer,
 } from "effect";
 import { FetchHttpClient, Url } from "effect/http";
-import type { Promisable } from "type-fest";
+import type { LiteralUnion, Promisable } from "type-fest";
 
 import { adaptAuthClient, makeAuthClient } from "./auth-client.ts";
 import { type FieldSource, fieldSource } from "./derive.ts";
@@ -65,6 +66,7 @@ import {
 	type TopicCell,
 } from "./field-cells.ts";
 import { Loadable } from "./loadable.ts";
+import { minimumLogLevel } from "./log-level.ts";
 import { otlpTelemetry } from "./otlp-telemetry.ts";
 import {
 	FieldSetError,
@@ -947,6 +949,7 @@ export async function loadNamespace<
 	options?: {
 		baseUrl?: string;
 		namespacePath?: NamespacePath;
+		logLevel?: LiteralUnion<Lowercase<LogLevel.LogLevel>, string>;
 		fieldTransport?:
 			| (() => FieldTransport)
 			| Effect.Effect<FieldTransport, never, never>;
@@ -977,7 +980,10 @@ export async function loadNamespace<
 			messageChannelLayer,
 			FetchHttpClient.layer,
 			otlpTelemetry(baseUrl),
-		).pipe(Layer.provide(Path.layer)),
+		).pipe(
+			Layer.provide(Path.layer),
+			Layer.provideMerge(minimumLogLevel(options?.logLevel)),
+		),
 	);
 
 	const { root, auth } = await runtime.runPromise(
