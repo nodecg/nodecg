@@ -86,6 +86,7 @@ jobs:
           - os: windows-2025
             node: "24.22.1"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - run: corepack enable pnpm
