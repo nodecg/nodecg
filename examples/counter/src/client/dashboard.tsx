@@ -1,4 +1,4 @@
-import { derive } from "@nodecg/client";
+import { derive } from "@nodecg/browser";
 import { useField } from "@nodecg/react";
 import { StrictMode, Suspense, useState } from "react";
 

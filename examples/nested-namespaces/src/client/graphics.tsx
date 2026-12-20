@@ -1,4 +1,4 @@
-import { loadNamespace } from "@nodecg/client";
+import { loadNamespace } from "@nodecg/browser";
 import { useField } from "@nodecg/react";
 import { StrictMode, Suspense } from "react";
 

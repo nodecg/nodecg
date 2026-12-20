@@ -2,7 +2,7 @@ import type {
 	ComputedField,
 	DerivedHandle,
 	ReplicantField,
-} from "@nodecg/client";
+} from "@nodecg/browser";
 import { Result } from "effect";
 import { use, useEffect, useState } from "react";
 

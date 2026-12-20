@@ -9,7 +9,6 @@
 	},
 	"dependencies": {
 		"@nodecg/browser": "workspace:*",
-		"@nodecg/client": "workspace:*",
 		"@nodecg/core": "workspace:*",
 		"@nodecg/react": "workspace:*",
 		"@nodecg/server": "workspace:*",

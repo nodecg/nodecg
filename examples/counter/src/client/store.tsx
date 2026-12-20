@@ -1,4 +1,4 @@
-import { loadNamespace, type TopicField } from "@nodecg/client";
+import { loadNamespace, type TopicField } from "@nodecg/browser";
 import { type ReactNode, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 

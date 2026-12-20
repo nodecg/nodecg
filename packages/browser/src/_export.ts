@@ -1,3 +1,5 @@
+export * from "@nodecg/client";
+
 export { authSession, type AuthSession } from "./auth-session.ts";
 export { nodecgBase } from "./base.ts";
 export { loadNamespace } from "./load-namespace.ts";

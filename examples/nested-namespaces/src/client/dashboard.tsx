@@ -1,4 +1,4 @@
-import { loadNamespace } from "@nodecg/client";
+import { loadNamespace } from "@nodecg/browser";
 import { StrictMode, useState } from "react";
 
 import { showManifest } from "../shared/manifest.ts";

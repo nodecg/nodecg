@@ -119,9 +119,6 @@ importers:
       '@nodecg/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      '@nodecg/client':
-        specifier: workspace:*
-        version: link:../../packages/client
       '@nodecg/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -171,9 +168,9 @@ importers:
       '@nodecg-private/example-vite-pages':
         specifier: workspace:*
         version: link:../vite-pages
-      '@nodecg/client':
+      '@nodecg/browser':
         specifier: workspace:*
-        version: link:../../packages/client
+        version: link:../../packages/browser
       '@nodecg/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -249,9 +246,6 @@ importers:
       '@nodecg/browser':
         specifier: workspace:*
         version: link:../../packages/browser
-      '@nodecg/client':
-        specifier: workspace:*
-        version: link:../../packages/client
       '@nodecg/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -544,9 +538,9 @@ importers:
         specifier: 'catalog:'
         version: 4.1.2
     devDependencies:
-      '@nodecg/client':
+      '@nodecg/browser':
         specifier: workspace:*
-        version: link:../client
+        version: link:../browser
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.17

@@ -20,12 +20,15 @@ export const loadNamespace = async <
 	manifest: TreeManifest<S, CustomRoutes, Pages>,
 	options?: Pick<
 		NonNullable<Parameters<typeof clientLoadNamespace>[1]>,
-		"logLevel"
+		"namespacePath" | "logLevel"
 	>,
 ) => {
 	const runtime = ManagedRuntime.make(Path.layer);
 	const namespacePath = runtime.runSync(
-		getPageNamespacePath.pipe(Effect.ensuring(runtime.disposeEffect)),
+		(typeof options?.namespacePath === "undefined"
+			? getPageNamespacePath
+			: Effect.succeed(options.namespacePath)
+		).pipe(Effect.ensuring(runtime.disposeEffect)),
 	);
 	return clientLoadNamespace(manifest, {
 		baseUrl: nodecgBase(),

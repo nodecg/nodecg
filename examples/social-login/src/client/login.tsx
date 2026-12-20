@@ -1,5 +1,4 @@
-import { authSession } from "@nodecg/browser";
-import { loginUrl } from "@nodecg/client";
+import { authSession, loginUrl } from "@nodecg/browser";
 import { Suspense, use, useSyncExternalStore } from "react";
 
 const session = authSession();

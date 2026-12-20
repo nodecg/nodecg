@@ -1,4 +1,4 @@
-import { FieldPermissionDenied, type ReplicantField } from "@nodecg/client";
+import { FieldPermissionDenied, type ReplicantField } from "@nodecg/browser";
 import { type ReactNode, startTransition, Suspense } from "react";
 import { createRoot, type RootOptions } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
