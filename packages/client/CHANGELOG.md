@@ -1,5 +1,11 @@
 # @nodecg/client
 
+## 3.0.0-alpha.6
+
+### Patch Changes
+
+- Expose logger ([de53c1e](https://github.com/nodecg/nodecg/commit/de53c1e802371c5c8f2e01e3b6c58de8492176ec))
+
 ## 3.0.0-alpha.5
 
 ### Patch Changes

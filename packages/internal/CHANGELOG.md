@@ -1,5 +1,11 @@
 # @nodecg/internal
 
+## 0.0.7-alpha.6
+
+### Patch Changes
+
+- Internal updates
+
 ## 0.0.7-alpha.5
 
 ### Patch Changes
