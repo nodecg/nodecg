@@ -71,6 +71,7 @@ import { otlpTelemetry } from "./otlp-telemetry.ts";
 import {
 	FieldSetError,
 	FieldTransportService,
+	FieldUnavailable,
 	ReplicantWriteConflict,
 	type FieldTransport,
 } from "./services/field-transport/field-transport.ts";
@@ -128,7 +129,15 @@ const implementReplicant = Effect.fn("implementReplicant")(function* <Decoded>(
 	const fetchEncoded = () => transport.getReplicant(namespace, name);
 	const fetchDecoded = Effect.fn(function* () {
 		const encoded = yield* fetchEncoded();
-		return yield* Effect.fromResult(manifest.decode(encoded));
+		return yield* Effect.fromResult(manifest.decode(encoded)).pipe(
+			Effect.mapError((error) =>
+				FieldUnavailable.make({
+					namespace,
+					name,
+					detail: `value did not decode: ${error.cause.message}`,
+				}),
+			),
+		);
 	});
 
 	const get = Effect.fn("get")(function* () {
@@ -297,7 +306,15 @@ const implementComputed = Effect.fn("implementComputed")(function* <Decoded>(
 
 	const fetchCurrent = Effect.fn(function* () {
 		const encoded = yield* transport.getComputed(namespace, name);
-		return yield* Effect.fromResult(manifest.decode(encoded));
+		return yield* Effect.fromResult(manifest.decode(encoded)).pipe(
+			Effect.mapError((error) =>
+				FieldUnavailable.make({
+					namespace,
+					name,
+					detail: `value did not decode: ${error.cause.message}`,
+				}),
+			),
+		);
 	});
 
 	const get = Effect.fn("get")(function* () {

@@ -40,6 +40,11 @@ const replicantUpdate = HttpApiEndpoint.put(
 	},
 );
 
+export class FieldUnavailable extends Schema.TaggedError<FieldUnavailable>()(
+	"FieldUnavailable",
+	{ message: Schema.String },
+) {}
+
 const computedGet = HttpApiEndpoint.get(
 	"computedGet",
 	"/namespaces/:namespace/computed/:fieldName",
@@ -49,7 +54,7 @@ const computedGet = HttpApiEndpoint.get(
 		error: [
 			HttpApiError.NotFound,
 			HttpApiError.Forbidden,
-			HttpApiError.InternalServerError,
+			FieldUnavailable.pipe(HttpApiSchema.status(503)),
 		],
 	},
 );

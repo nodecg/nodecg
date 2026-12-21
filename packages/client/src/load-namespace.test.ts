@@ -94,7 +94,14 @@ describe("get", () => {
 			const loaded = yield* loadNamespaceEffect(manifest);
 
 			const error = yield* loaded.replicant.count.get().pipe(Effect.flip);
-			expect(error._tag).toBe("FieldDecodeError");
+			expect(error).toEqual(
+				expect.objectContaining({
+					_tag: "FieldUnavailable",
+					namespace: ["root"],
+					name: "count",
+					detail: expect.stringContaining("value did not decode"),
+				}),
+			);
 		}),
 	);
 
@@ -815,6 +822,25 @@ describe("computed", () => {
 			const loaded = yield* loadNamespaceEffect(computedManifest);
 
 			expect(yield* loaded.computed.firstGameId.get()).toBe("a");
+		}),
+	);
+
+	test(
+		"get fails with FieldUnavailable when the value does not decode",
+		Effect.gen(function* () {
+			transport.getComputed.mockReturnValue(Effect.succeed(42));
+
+			const root = yield* loadNamespaceEffect(computedManifest);
+
+			const error = yield* root.computed.firstGameId.get().pipe(Effect.flip);
+			expect(error).toEqual(
+				expect.objectContaining({
+					_tag: "FieldUnavailable",
+					namespace: ["root"],
+					name: "firstGameId",
+					detail: expect.stringContaining("value did not decode"),
+				}),
+			);
 		}),
 	);
 

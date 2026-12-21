@@ -3,7 +3,10 @@ import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { afterEach, assert, describe, expect, vi } from "vitest";
 
-import { FieldTransportService } from "../field-transport/field-transport.ts";
+import {
+	FieldTransportService,
+	FieldUnavailable,
+} from "../field-transport/field-transport.ts";
 import { httpFieldTransport } from "../field-transport/http-field-transport.ts";
 
 const fetch = vi.fn<typeof globalThis.fetch>();
@@ -75,6 +78,46 @@ describe("get", () => {
 				.pipe(Effect.flip);
 
 			expect(error._tag).toBe("FieldPermissionDenied");
+		}),
+	);
+
+	test(
+		"fails a computed get with FieldUnavailable when the server responds 503",
+		Effect.gen(function* () {
+			const transport = yield* FieldTransportService;
+			fetch.mockResolvedValue(
+				new Response(
+					JSON.stringify({ _tag: "FieldUnavailable", message: "boom" }),
+					{ status: 503, headers: { "content-type": "application/json" } },
+				),
+			);
+
+			const error = yield* transport
+				.getComputed(["root"], "total")
+				.pipe(Effect.flip);
+
+			expect(error).toEqual(
+				FieldUnavailable.make({
+					namespace: ["root"],
+					name: "total",
+					detail: "boom",
+				}),
+			);
+		}),
+	);
+
+	test(
+		"fails a computed get with FieldGetError when the server responds 500",
+		Effect.gen(function* () {
+			const transport = yield* FieldTransportService;
+			fetch.mockResolvedValue(new Response(null, { status: 500 }));
+
+			const error = yield* transport
+				.getComputed(["root"], "total")
+				.pipe(Effect.flip);
+
+			assert(error._tag === "FieldGetError");
+			expect(error.message).toBe('Failed to get field "total" in "root"');
 		}),
 	);
 });

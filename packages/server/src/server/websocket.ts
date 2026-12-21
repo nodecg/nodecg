@@ -151,35 +151,39 @@ export const websocketRoute = HttpRouter.use((router) =>
 					Effect.andThen((encodedMessage) => write(encodedMessage)),
 				);
 
-			const rejectSubscribeFailure = (field: FieldIdentifier) => {
-				const rejectUnavailable = (error: { readonly message: string }) =>
-					send(
-						SubscribeRejectedMessage.make({
-							field,
-							reason: "unavailable",
-							message: error.message,
-						}),
-					);
-				return <A, R>(effect: Effect.Effect<A, SubscribeFailure, R>) =>
+			const rejectSubscribeFailure =
+				(field: FieldIdentifier) =>
+				<A, R>(effect: Effect.Effect<A, SubscribeFailure, R>) =>
 					effect.pipe(
 						Effect.catchTags({
 							FieldPermissionDenied: () =>
 								send(
 									SubscribeRejectedMessage.make({ field, reason: "forbidden" }),
 								),
-							ComputedComputeError: rejectUnavailable,
-							ComputedCycle: rejectUnavailable,
-							ReplicantNotFound: rejectUnavailable,
-							UnknownReplicant: rejectUnavailable,
-							FieldEncodeError: rejectUnavailable,
-							FieldDecodeError: rejectUnavailable,
 							ComputedNotFound: () =>
 								send(
 									SubscribeRejectedMessage.make({ field, reason: "not-found" }),
 								),
 						}),
+						Effect.catchTag(
+							[
+								"ComputedComputeError",
+								"ComputedCycle",
+								"ReplicantNotFound",
+								"UnknownReplicant",
+								"FieldEncodeError",
+								"FieldDecodeError",
+							],
+							(error) =>
+								send(
+									SubscribeRejectedMessage.make({
+										field,
+										reason: "unavailable",
+										message: error.message,
+									}),
+								),
+						),
 					);
-			};
 
 			const replicantFrameMessage = (
 				field: ReplicantFieldIdentifier,

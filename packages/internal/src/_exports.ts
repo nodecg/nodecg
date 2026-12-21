@@ -1,4 +1,4 @@
-export { RpcCallError } from "./api/shared.ts";
+export { FieldUnavailable, RpcCallError } from "./api/shared.ts";
 export {
 	CreateApiKeyResultSchema,
 	UserDocumentEntry,

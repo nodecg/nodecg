@@ -86,7 +86,7 @@ export const chainManifest = defineNamespace("e2e-chain", {
 	computed: {
 		lead: { schema: Schema.Finite, permission: everyoneRead },
 		status: { schema: Schema.String, permission: everyoneRead },
-		reciprocal: { schema: Schema.Finite, permission: everyoneRead },
+		fraction: { schema: Schema.Finite, permission: everyoneRead },
 	},
 });
 

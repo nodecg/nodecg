@@ -1,4 +1,8 @@
-import { type NamespacePath, RpcCallError } from "@nodecg/internal";
+import {
+	FieldUnavailable,
+	type NamespacePath,
+	RpcCallError,
+} from "@nodecg/internal";
 import type { Patch } from "@nodecg/internal/occ";
 import { Effect, HashMap, Match, Option, Record, type Schema } from "effect";
 import { HttpApiError } from "effect/http-api";
@@ -63,16 +67,21 @@ export const getComputed = (namespace: NamespacePath, name: string) =>
 			Option.flatMap(({ fields }) => Record.get(fields.computed, name)),
 		);
 		if (Option.isNone(field)) {
-			return yield* new HttpApiError.NotFound();
+			return yield* HttpApiError.NotFound.make();
 		}
 		return yield* field.value[fieldInternal].getEncoded().pipe(
-			Effect.catchTags({
-				FieldPermissionDenied: () => HttpApiError.Forbidden.make(),
-				ComputedComputeError: () => HttpApiError.InternalServerError.make(),
-				ComputedCycle: () => HttpApiError.InternalServerError.make(),
-				FieldEncodeError: () => HttpApiError.InternalServerError.make(),
-				FieldDecodeError: () => HttpApiError.InternalServerError.make(),
-			}),
+			Effect.catchTag("FieldPermissionDenied", () =>
+				HttpApiError.Forbidden.make(),
+			),
+			Effect.catchTag(
+				[
+					"ComputedComputeError",
+					"ComputedCycle",
+					"FieldEncodeError",
+					"FieldDecodeError",
+				],
+				(error) => FieldUnavailable.make({ message: error.message }),
+			),
 		);
 	});
 

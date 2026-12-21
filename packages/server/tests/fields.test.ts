@@ -30,6 +30,10 @@ const manifest = defineNamespace("show", {
 			schema: Schema.Finite,
 			permission: { read: { everyone: "allow" } },
 		},
+		broken: {
+			schema: Schema.Finite,
+			permission: { read: { everyone: "allow" } },
+		},
 	},
 	rpc: {
 		explode: {
@@ -41,7 +45,12 @@ const manifest = defineNamespace("show", {
 
 const namespace = implementNamespace(manifest, {
 	seedReplicant: { count: () => 42, tags: () => ["a"], locked: () => 0 },
-	implementComputed: { doubled: (ctx) => ctx.replicant.count.get() * 2 },
+	implementComputed: {
+		doubled: (ctx) => ctx.replicant.count.get() * 2,
+		broken: () => {
+			throw new Error("broken");
+		},
+	},
 	implementRpc: {
 		explode: () => {
 			throw new Error("boom");
@@ -133,6 +142,22 @@ describe("get", () => {
 			const res = yield* client.get(doubledUrl);
 			expect(res.status).toBe(200);
 			expect(yield* res.json).toBe(84);
+		}),
+	);
+
+	test(
+		"503 when a computed field fails to compute",
+		Effect.gen(function* () {
+			const client = yield* buildClient;
+
+			const res = yield* client.get(
+				"http://x/api/internal/namespaces/root.stage/computed/broken",
+			);
+			expect(res.status).toBe(503);
+			expect(yield* res.json).toEqual({
+				_tag: "FieldUnavailable",
+				message: 'Computing computed field "broken" in "root/stage" failed',
+			});
 		}),
 	);
 });

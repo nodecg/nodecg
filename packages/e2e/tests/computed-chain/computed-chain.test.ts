@@ -51,33 +51,49 @@ describe("chained computed over the wire", () => {
 		onTestFinished(() => chain.replicant.denominator.set(2));
 
 		const onError = vi.fn();
-		const cancel = chain.computed.reciprocal.subscribe(() => {}, onError);
+		const cancel = chain.computed.fraction.subscribe(() => {}, onError);
 		onTestFinished(() => cancel());
 
 		await vi.waitFor(() =>
 			expect(onError).toHaveBeenCalledWith(
 				expect.objectContaining({
 					message:
-						'Field "reciprocal" in "e2e-main/computedChain/chain" is currently unavailable: Computing computed field "reciprocal" in "e2e-main/computedChain/chain" failed',
+						'Field "fraction" in "e2e-main/computedChain/chain" is currently unavailable: Computing computed field "fraction" in "e2e-main/computedChain/chain" failed',
 				}),
 			),
 		);
+	});
+
+	test("failing computed rejects with FieldUnavailable", async () => {
+		const root = await loadNamespace(mainManifest, { baseUrl: base });
+		onTestFinished(root.dispose);
+		const chain = root.children.computedChain.children.chain;
+		await chain.replicant.denominator.set(0);
+		onTestFinished(() => chain.replicant.denominator.set(2));
+
+		await expect(chain.computed.fraction.get()).rejects.toMatchObject({
+			_tag: "FieldUnavailable",
+			namespace: ["e2e-main", "computedChain", "chain"],
+			name: "fraction",
+			detail:
+				'Computing computed field "fraction" in "e2e-main/computedChain/chain" failed',
+		});
 	});
 
 	test("a currently-failing computed reaches onError", async () => {
 		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
 		const chain = root.children.computedChain.children.chain;
-		await chain.replicant.denominator.set(0); // makes reciprocal throw
+		await chain.replicant.denominator.set(0); // makes fraction throw
 
 		const onError = vi.fn();
-		const stop = chain.computed.reciprocal.subscribe(() => {}, onError);
+		const stop = chain.computed.fraction.subscribe(() => {}, onError);
 		await vi.waitFor(() =>
 			expect(onError).toHaveBeenCalledWith(
 				expect.objectContaining({
 					_tag: "FieldUnavailable",
 					namespace: ["e2e-main", "computedChain", "chain"],
-					name: "reciprocal",
+					name: "fraction",
 				}),
 			),
 		);
@@ -85,7 +101,7 @@ describe("chained computed over the wire", () => {
 
 		await chain.replicant.denominator.set(2);
 		const values: number[] = [];
-		const cancel = chain.computed.reciprocal.subscribe((value) => {
+		const cancel = chain.computed.fraction.subscribe((value) => {
 			values.push(value);
 		});
 		onTestFinished(() => cancel());

@@ -12,6 +12,7 @@ import {
 	FieldPermissionDenied,
 	FieldSetError,
 	FieldTransportService,
+	FieldUnavailable,
 	TopicPublishError,
 } from "../field-transport/field-transport.ts";
 
@@ -30,17 +31,14 @@ export const httpFieldTransport = (baseUrl?: string) =>
 				}).pipe(
 					Effect.mapError((error) =>
 						Match.value(error).pipe(
-							Match.tag(
-								"NotFound",
-								() => new FieldNotFound({ namespace, name }),
+							Match.tag("NotFound", () =>
+								FieldNotFound.make({ namespace, name }),
 							),
-							Match.tag(
-								"Forbidden",
-								() => new FieldPermissionDenied({ namespace, name }),
+							Match.tag("Forbidden", () =>
+								FieldPermissionDenied.make({ namespace, name }),
 							),
-							Match.orElse(
-								(e) =>
-									new FieldGetError({ namespace, name, cause: toError(e) }),
+							Match.orElse((cause) =>
+								FieldGetError.make({ namespace, name, cause }),
 							),
 						),
 					),
@@ -56,17 +54,17 @@ export const httpFieldTransport = (baseUrl?: string) =>
 				}).pipe(
 					Effect.mapError((error) =>
 						Match.value(error).pipe(
-							Match.tag(
-								"NotFound",
-								() => new FieldNotFound({ namespace, name }),
+							Match.tag("NotFound", () =>
+								FieldNotFound.make({ namespace, name }),
 							),
-							Match.tag(
-								"Forbidden",
-								() => new FieldPermissionDenied({ namespace, name }),
+							Match.tag("Forbidden", () =>
+								FieldPermissionDenied.make({ namespace, name }),
 							),
-							Match.orElse(
-								(e) =>
-									new FieldGetError({ namespace, name, cause: toError(e) }),
+							Match.tag("FieldUnavailable", ({ message }) =>
+								FieldUnavailable.make({ namespace, name, detail: message }),
+							),
+							Match.orElse((cause) =>
+								FieldGetError.make({ namespace, name, cause }),
 							),
 						),
 					),

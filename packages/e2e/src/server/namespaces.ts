@@ -55,7 +55,7 @@ export const chain = implementNamespace(chainManifest, {
 			const lead = ctx.computed.lead.get();
 			return lead > 0 ? "ahead" : lead < 0 ? "behind" : "level";
 		},
-		reciprocal: (ctx) => {
+		fraction: (ctx) => {
 			const denominator = ctx.replicant.denominator.get();
 			if (denominator === 0) {
 				throw new Error("denominator is zero");

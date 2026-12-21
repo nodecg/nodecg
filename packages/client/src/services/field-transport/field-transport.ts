@@ -34,10 +34,10 @@ export class FieldGetError extends Schema.TaggedError<FieldGetError>()(
 	{
 		namespace: NamespacePath,
 		name: Schema.String,
-		cause: Schema.instanceOf(Error),
+		cause: Schema.Defect(),
 	},
 ) {
-	override readonly message = `Failed to get field ${formatField(this.namespace, this.name)}: ${this.cause.message}`;
+	override readonly message = `Failed to get field ${formatField(this.namespace, this.name)}`;
 }
 
 export class FieldSetError extends Schema.TaggedError<FieldSetError>()(
@@ -98,7 +98,7 @@ export interface FieldTransport {
 		name: string,
 	) => Effect.Effect<
 		Schema.Json,
-		FieldNotFound | FieldPermissionDenied | FieldGetError
+		FieldNotFound | FieldPermissionDenied | FieldUnavailable | FieldGetError
 	>;
 	updateReplicant: (
 		namespace: NamespacePath,
