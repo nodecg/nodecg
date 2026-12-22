@@ -1,5 +1,15 @@
 # @nodecg/server
 
+## 3.0.0-alpha.7
+
+### Patch Changes
+
+- Keep computed subscription while it is unavailable ([ff39722](https://github.com/nodecg/nodecg/commit/ff39722a072fc6e389e2ee5b3b067808d0697248))
+- Fail with `FieldUnavailable` when the value can't be computed or decoded ([bc4b373](https://github.com/nodecg/nodecg/commit/bc4b373e64ad2641eeeb40a0b40d4cfefca9501b))
+- Add `beforeLoad`, `afterLoad`, `beforeListen`, `afterListen` and `beforeUnload` hooks to `implementNamespace` ([cf2674f](https://github.com/nodecg/nodecg/commit/cf2674f15e6740b497435806a5f5226400e7edb2))
+- Allow setting the log level in server and client ([fa6cc73](https://github.com/nodecg/nodecg/commit/fa6cc732642d5ca13a6bcc892d2d31fa1d196556))
+- Add `NODECG_ENABLE_REQUEST_LOG` to log every HTTP request ([fa6cc73](https://github.com/nodecg/nodecg/commit/fa6cc732642d5ca13a6bcc892d2d31fa1d196556))
+
 ## 3.0.0-alpha.6
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @nodecg/react
 
+## 0.0.1-alpha.1
+
+### Patch Changes
+
+- Re-export `@nodecg/client` from `@nodecg/browser` ([3a01e75](https://github.com/nodecg/nodecg/commit/3a01e751651a0e28c7da16f77235c61d11b54f62))
+
 ## 0.0.1-alpha.0
 
 ### Patch Changes

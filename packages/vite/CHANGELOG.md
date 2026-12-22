@@ -1,5 +1,9 @@
 # @nodecg/vite
 
+## 0.0.1-alpha.4
+
+No changes in this release.
+
 ## 0.0.1-alpha.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @nodecg/browser
 
+## 3.0.0-alpha.7
+
+### Patch Changes
+
+- Re-export `@nodecg/client` from `@nodecg/browser` ([3a01e75](https://github.com/nodecg/nodecg/commit/3a01e751651a0e28c7da16f77235c61d11b54f62))
+- Allow setting the log level in server and client ([fa6cc73](https://github.com/nodecg/nodecg/commit/fa6cc732642d5ca13a6bcc892d2d31fa1d196556))
+
 ## 3.0.0-alpha.6
 
 No changes in this release.
