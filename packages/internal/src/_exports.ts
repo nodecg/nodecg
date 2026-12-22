@@ -30,6 +30,7 @@ export {
 export { baseUrlCookieName } from "./base-url.ts";
 export {
 	ClientMessage,
+	FieldUnavailableMessage,
 	FieldValueMessage,
 	PingMessage,
 	PongMessage,

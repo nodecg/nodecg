@@ -40,19 +40,18 @@ export const updateReplicant = (
 			Option.flatMap(({ fields }) => Record.get(fields.replicant, name)),
 		);
 		if (Option.isNone(field)) {
-			return yield* new HttpApiError.NotFound();
+			return yield* HttpApiError.NotFound.make();
 		}
 		yield* field.value[fieldInternal].commitPatch(payload).pipe(
+			Effect.catchTag("UnknownReplicant", Effect.die),
 			Effect.mapError((error) =>
 				Match.value(error).pipe(
 					Match.tag("PatchNotApplicable", (invalid) => invalid),
 					Match.tag("RevisionConflict", (conflict) => conflict),
-					Match.tag(
-						"FieldPermissionDenied",
-						() => new HttpApiError.Forbidden(),
+					Match.tag("FieldPermissionDenied", () =>
+						HttpApiError.Forbidden.make(),
 					),
-					Match.tag("FieldDecodeError", () => new HttpApiError.BadRequest()),
-					Match.tag("UnknownReplicant", () => new HttpApiError.NotFound()),
+					Match.tag("FieldDecodeError", () => HttpApiError.BadRequest.make()),
 					Match.exhaustive,
 				),
 			),

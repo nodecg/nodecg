@@ -1,8 +1,8 @@
-import type { FieldDecodeError, FieldEncodeError } from "@nodecg/core";
 import {
 	ClientMessage,
 	type ComputedFieldIdentifier,
 	type FieldIdentifier,
+	FieldUnavailableMessage,
 	FieldValueMessage,
 	type Identity,
 	PongMessage,
@@ -22,6 +22,7 @@ import {
 	Match,
 	Option,
 	Record,
+	Result,
 	Schema,
 	Stream,
 	SynchronizedRef,
@@ -37,7 +38,6 @@ import {
 	resolveSessionCaller,
 } from "../auth/identity.ts";
 import { fieldInternal } from "../field-builders/field-internal-key.ts";
-import type { FieldPermissionDenied } from "../field-builders/permission.ts";
 import {
 	type ComputedFieldInternal,
 	NamespaceRegistryService,
@@ -45,15 +45,11 @@ import {
 	type TopicFieldInternal,
 } from "../namespace-registry.ts";
 import {
-	type ComputedComputeError,
-	type ComputedCycle,
-	type ComputedNotFound,
 	ReplicantStoreService,
+	type ComputedResult,
 	type ReplicantFrame,
-	type UnknownReplicant,
 } from "../replicant-store.ts";
 import { config } from "../server-config.ts";
-import type { ReplicantNotFound } from "../services/repository/replicant/replicant-repository.ts";
 import { TopicBrokerService } from "../services/topic-broker/topic-broker.ts";
 
 const decodeClientMessage = Schema.decodeEffect(
@@ -62,17 +58,6 @@ const decodeClientMessage = Schema.decodeEffect(
 const encodeServerMessage = Schema.encodeEffect(
 	Schema.fromJsonString(ServerMessage),
 );
-type SubscribeFailure =
-	| FieldPermissionDenied
-	| ComputedComputeError
-	| ComputedCycle
-	| ReplicantNotFound
-	| UnknownReplicant
-	| FieldEncodeError
-	| FieldDecodeError
-	| ComputedNotFound
-	| Schema.SchemaError
-	| Socket.SocketError;
 
 type ResolvedField = Data.TaggedEnum<{
 	Replicant: {
@@ -151,40 +136,6 @@ export const websocketRoute = HttpRouter.use((router) =>
 					Effect.andThen((encodedMessage) => write(encodedMessage)),
 				);
 
-			const rejectSubscribeFailure =
-				(field: FieldIdentifier) =>
-				<A, R>(effect: Effect.Effect<A, SubscribeFailure, R>) =>
-					effect.pipe(
-						Effect.catchTags({
-							FieldPermissionDenied: () =>
-								send(
-									SubscribeRejectedMessage.make({ field, reason: "forbidden" }),
-								),
-							ComputedNotFound: () =>
-								send(
-									SubscribeRejectedMessage.make({ field, reason: "not-found" }),
-								),
-						}),
-						Effect.catchTag(
-							[
-								"ComputedComputeError",
-								"ComputedCycle",
-								"ReplicantNotFound",
-								"UnknownReplicant",
-								"FieldEncodeError",
-								"FieldDecodeError",
-							],
-							(error) =>
-								send(
-									SubscribeRejectedMessage.make({
-										field,
-										reason: "unavailable",
-										message: error.message,
-									}),
-								),
-						),
-					);
-
 			const replicantFrameMessage = (
 				field: ReplicantFieldIdentifier,
 				frame: ReplicantFrame,
@@ -205,6 +156,32 @@ export const websocketRoute = HttpRouter.use((router) =>
 							hash: delta.hash,
 						}),
 				});
+
+			const computedResultMessage = (
+				field: ComputedFieldIdentifier,
+				result: ComputedResult,
+			) =>
+				result.pipe(
+					Result.match({
+						onSuccess: (value) => FieldValueMessage.make({ field, value }),
+						onFailure: (failure) =>
+							Match.value(failure).pipe(
+								Match.tag(
+									"ComputedComputeError",
+									"ComputedCycle",
+									"FieldEncodeError",
+									"FieldDecodeError",
+									"FieldPermissionDenied",
+									(error) =>
+										FieldUnavailableMessage.make({
+											field,
+											message: error.message,
+										}),
+								),
+								Match.exhaustive,
+							),
+					}),
+				);
 
 			const openSubscription = Effect.fn("openSubscription")(function* (
 				field: FieldIdentifier,
@@ -234,7 +211,15 @@ export const websocketRoute = HttpRouter.use((router) =>
 								);
 							}),
 						),
-						Match.tag("Computed", "Topic", ({ field, internal }) =>
+						Match.tag("Computed", ({ field, internal }) =>
+							Effect.gen(function* () {
+								const results = yield* internal.subscribeEncoded();
+								yield* Stream.runForEach(results, (result) =>
+									send(computedResultMessage(field, result)),
+								);
+							}),
+						),
+						Match.tag("Topic", ({ field, internal }) =>
 							Effect.gen(function* () {
 								const stream = yield* internal.subscribeEncoded();
 								yield* Stream.runForEach(stream, (value) =>
@@ -244,7 +229,10 @@ export const websocketRoute = HttpRouter.use((router) =>
 						),
 						Match.exhaustive,
 						Effect.scoped,
-						rejectSubscribeFailure(field),
+						Effect.catchTag(
+							["UnknownComputed", "UnknownReplicant"],
+							Effect.die,
+						),
 					),
 				);
 				return Option.some(fiber);

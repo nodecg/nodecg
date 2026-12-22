@@ -80,32 +80,33 @@ describe("chained computed over the wire", () => {
 		});
 	});
 
-	test("a currently-failing computed reaches onError", async () => {
+	test("a failing computed recovers on the same subscription", async () => {
 		const root = await loadNamespace(mainManifest, { baseUrl: base });
 		onTestFinished(root.dispose);
 		const chain = root.children.computedChain.children.chain;
-		await chain.replicant.denominator.set(0); // makes fraction throw
+		await chain.replicant.denominator.set(0);
+		onTestFinished(() => chain.replicant.denominator.set(2));
 
-		const onError = vi.fn();
-		const stop = chain.computed.fraction.subscribe(() => {}, onError);
-		await vi.waitFor(() =>
-			expect(onError).toHaveBeenCalledWith(
-				expect.objectContaining({
-					_tag: "FieldUnavailable",
-					namespace: ["e2e-main", "computedChain", "chain"],
-					name: "fraction",
-				}),
-			),
-		);
-		stop();
-
-		await chain.replicant.denominator.set(2);
 		const values: number[] = [];
+		const onError = vi.fn();
 		const cancel = chain.computed.fraction.subscribe((value) => {
 			values.push(value);
-		});
+		}, onError);
 		onTestFinished(() => cancel());
+		const unavailable = expect.objectContaining({
+			_tag: "FieldUnavailable",
+			namespace: ["e2e-main", "computedChain", "chain"],
+			name: "fraction",
+		});
+		await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(unavailable));
+
+		await chain.replicant.denominator.set(2);
 		await vi.waitFor(() => expect(values).toEqual([0.5]));
+
+		await chain.replicant.denominator.set(0);
+		await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+		await chain.replicant.denominator.set(4);
+		await vi.waitFor(() => expect(values).toEqual([0.5, 0.25]));
 	});
 
 	test("the intermediate computed streams its own values", async () => {

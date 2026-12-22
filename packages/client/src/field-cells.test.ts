@@ -1,6 +1,8 @@
 import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace } from "@nodecg/core";
 import {
+	FieldUnavailableMessage,
+	FieldValueMessage,
 	ReplicantDeltaMessage,
 	ReplicantSnapshotMessage,
 	type ServerMessage,
@@ -281,7 +283,7 @@ describe("FieldCellsService", () => {
 	);
 
 	test(
-		"fails the cell with FieldUnavailable when a computed subscribe is unavailable",
+		"keeps an unavailable computed subscribed until its next value",
 		Effect.gen(function* () {
 			const pubsub = yield* PubSub.unbounded<ServerMessage>();
 			channel.receive.mockReturnValue(
@@ -300,10 +302,16 @@ describe("FieldCellsService", () => {
 
 			yield* PubSub.publish(
 				pubsub,
-				SubscribeRejectedMessage.make({
+				FieldUnavailableMessage.make({
 					field: { type: "computed", namespace: ["match"], name: "total" },
-					reason: "unavailable",
 					message: "compute boom",
+				}),
+			);
+			yield* PubSub.publish(
+				pubsub,
+				FieldValueMessage.make({
+					field: { type: "computed", namespace: ["match"], name: "total" },
+					value: "5",
 				}),
 			);
 
@@ -311,11 +319,14 @@ describe("FieldCellsService", () => {
 				expect(seen).toEqual([
 					Pending,
 					Loadable.Failure({
-						error: new FieldUnavailable({
+						error: FieldUnavailable.make({
 							namespace: ["match"],
 							name: "total",
 							detail: "compute boom",
 						}),
+					}),
+					Loadable.Ready({
+						value: ReadyLoadableValue.Computed({ decoded: 5 }),
 					}),
 				]);
 			});

@@ -3,6 +3,7 @@ import {
 	ClientMessage,
 	type ComputedFieldIdentifier,
 	type FieldIdentifier,
+	type FieldUnavailableMessage,
 	type FieldValueMessage,
 	formatField,
 	type NamespacePath,
@@ -12,6 +13,7 @@ import {
 	type ReplicantSnapshotMessage,
 	ResyncMessage,
 	SubscribeMessage,
+	type SubscribeRejectedMessage,
 	type TopicFieldIdentifier,
 	UnsubscribeMessage,
 } from "@nodecg/internal";
@@ -91,8 +93,7 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 					frame: Message,
 				) => Effect.Effect<void, SetSignalError>;
 				readonly reject: (
-					reason: "forbidden" | "not-found" | "unavailable",
-					message: string | undefined,
+					reason: SubscribeRejectedMessage["reason"],
 				) => Result.Result<void, SetSignalError>;
 			}
 
@@ -104,7 +105,7 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 
 			const computedHandlers = MutableHashMap.empty<
 				ComputedFieldIdentifier,
-				CellHandlers<FieldValueMessage>
+				CellHandlers<FieldValueMessage | FieldUnavailableMessage>
 			>();
 
 			const topicHandlers = MutableHashMap.empty<
@@ -115,18 +116,14 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 			const makeRejectionError = (
 				namespace: NamespacePath,
 				name: string,
-				reason: "forbidden" | "not-found" | "unavailable",
-				message: string | undefined,
+				reason: SubscribeRejectedMessage["reason"],
 			) =>
 				Match.value(reason).pipe(
-					Match.when("not-found", () => new FieldNotFound({ namespace, name })),
-					Match.when(
-						"forbidden",
-						() => new FieldPermissionDenied({ namespace, name }),
+					Match.when("not-found", () =>
+						FieldNotFound.make({ namespace, name }),
 					),
-					Match.when(
-						"unavailable",
-						() => new FieldUnavailable({ namespace, name, detail: message }),
+					Match.when("forbidden", () =>
+						FieldPermissionDenied.make({ namespace, name }),
 					),
 					Match.exhaustive,
 				);
@@ -165,7 +162,7 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 					cell: Signal<Loadable<V, FieldFailure>>,
 					field: FieldIdentifier,
 				): CellHandlers<unknown>["reject"] =>
-				(reason, message) =>
+				(reason) =>
 					isCold(cell.peek())
 						? Result.void
 						: setSignal(
@@ -175,7 +172,6 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 										field.namespace,
 										field.name,
 										reason,
-										message,
 									),
 								}),
 							);
@@ -287,19 +283,33 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 				const cell = makeCell<ComputedValue<Decoded>>(field);
 
 				MutableHashMap.set(computedHandlers, field, {
-					applyFrame: (published) =>
+					applyFrame: (frame) =>
 						Effect.gen(function* () {
 							if (isCold(cell.peek())) {
 								return;
 							}
-							const loadable = manifest.decode(published.value).pipe(
-								Result.match({
-									onSuccess: (decoded) =>
-										Loadable.Ready({
-											value: ReadyLoadableValue.Computed({ decoded }),
+							const loadable = Match.value(frame).pipe(
+								Match.tag("value", (published) =>
+									manifest.decode(published.value).pipe(
+										Result.match({
+											onSuccess: (decoded) =>
+												Loadable.Ready({
+													value: ReadyLoadableValue.Computed({ decoded }),
+												}),
+											onFailure: (error) => makeDecodeFailure(field, error),
 										}),
-									onFailure: (error) => makeDecodeFailure(field, error),
-								}),
+									),
+								),
+								Match.tag("unavailable", (unavailable) =>
+									Loadable.Failure({
+										error: FieldUnavailable.make({
+											namespace,
+											name,
+											detail: unavailable.message,
+										}),
+									}),
+								),
+								Match.exhaustive,
 							);
 							yield* Effect.fromResult(setSignal(cell, loadable));
 						}),
@@ -447,6 +457,13 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 								Match.exhaustive,
 							),
 						),
+						Match.tag("unavailable", (unavailable) =>
+							applyFrameToCell(
+								computedHandlers,
+								unavailable.field,
+								unavailable,
+							),
+						),
 						Match.tag("subscribe-rejected", (rejected) =>
 							Effect.gen(function* () {
 								const handler = Match.value(rejected.field).pipe(
@@ -462,10 +479,7 @@ export class FieldCellsService extends Context.Service<FieldCellsService>()(
 									Match.exhaustive,
 								);
 								if (Option.isSome(handler)) {
-									const rejection = handler.value.reject(
-										rejected.reason,
-										rejected.message,
-									);
+									const rejection = handler.value.reject(rejected.reason);
 									if (Result.isFailure(rejection)) {
 										yield* Effect.logError(
 											`A watcher of ${formatField(rejected.field.namespace, rejected.field.name)} threw:`,

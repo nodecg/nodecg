@@ -261,6 +261,29 @@ describe("subscribe", () => {
 	);
 
 	test(
+		"recovering to the value from before a failure is no change",
+		Effect.gen(function* () {
+			const field = yield* buildDoubled("3");
+
+			const received: number[] = [];
+			yield* field.subscribe().pipe(
+				Effect.flatMap((stream) =>
+					Stream.runForEach(stream, (value) =>
+						Effect.sync(() => received.push(value)),
+					),
+				),
+				Effect.forkChild,
+			);
+
+			yield* waitFor(() => expect(received).toEqual([6]));
+			yield* setCount("boom");
+			yield* setCount("3");
+			yield* setCount("5");
+			yield* waitFor(() => expect(received).toEqual([6, 10]));
+		}),
+	);
+
+	test(
 		"fails when the seed cannot be computed",
 		Effect.gen(function* () {
 			const field = yield* buildDoubled("boom");

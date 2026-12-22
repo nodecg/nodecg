@@ -107,8 +107,8 @@ export class UnknownReplicant extends Schema.TaggedError<UnknownReplicant>()(
 	override readonly message = `Replicant ${formatField(this.namespace, this.name)} does not exist`;
 }
 
-export class ComputedNotFound extends Schema.TaggedError<ComputedNotFound>()(
-	"ComputedNotFound",
+export class UnknownComputed extends Schema.TaggedError<UnknownComputed>()(
+	"UnknownComputed",
 	{
 		namespace: NamespacePath,
 		name: Schema.String,
@@ -566,7 +566,7 @@ export class ReplicantStoreService extends Context.Service<ReplicantStoreService
 						fieldKey(namespace, name),
 					);
 					if (Option.isNone(result)) {
-						return yield* ComputedNotFound.make({ namespace, name });
+						return yield* UnknownComputed.make({ namespace, name });
 					}
 					const updates = yield* Queue.make<ComputedResult>();
 					yield* Effect.acquireRelease(
@@ -580,10 +580,6 @@ export class ReplicantStoreService extends Context.Service<ReplicantStoreService
 						),
 						(dispose) => Effect.sync(dispose),
 					);
-					// Fast-fail the subscribe when the current value fails to compute
-					yield* Effect.fromResult(
-						readComputedResult(result.value, namespace, name),
-					);
 					return Stream.fromQueue(updates).pipe(
 						Stream.tap(
 							Result.match({
@@ -595,7 +591,6 @@ export class ReplicantStoreService extends Context.Service<ReplicantStoreService
 									),
 							}),
 						),
-						Stream.filterMap((evaluation) => evaluation),
 						Stream.changesWith((previous, next) => previous === next),
 					);
 				},

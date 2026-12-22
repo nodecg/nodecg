@@ -2,6 +2,7 @@ import { it } from "@effect/vitest";
 import { testLayer } from "@nodecg-private/test-utils";
 import { defineNamespace, definePages } from "@nodecg/core";
 import {
+	FieldUnavailableMessage,
 	FieldValueMessage,
 	type NamespaceLogger,
 	ReplicantSnapshotMessage,
@@ -1513,12 +1514,12 @@ describe("loadNamespace (Promise wrapper)", () => {
 			Effect.succeed(Stream.fromQueue(queue)),
 		);
 		const manifest = defineNamespace("root", {
-			replicant: { count: { schema: Schema.Finite } },
+			computed: { total: { schema: Schema.Finite } },
 		});
 		const field = {
-			type: "replicant",
+			type: "computed",
 			namespace: ["root"],
-			name: "count",
+			name: "total",
 		} as const;
 		const loaded = await loadNamespace(manifest, {
 			fieldTransport: () => createTransportStub().stub,
@@ -1527,28 +1528,21 @@ describe("loadNamespace (Promise wrapper)", () => {
 
 		const received: number[] = [];
 		const onError = vi.fn();
-		const cancel = loaded.replicant.count.subscribe((value) => {
+		const cancel = loaded.computed.total.subscribe((value) => {
 			received.push(value);
 		}, onError);
 		onTestFinished(() => cancel());
 		Queue.offerUnsafe(
 			queue,
-			SubscribeRejectedMessage.make({
-				field,
-				reason: "unavailable",
-				message: "compute failed",
-			}),
+			FieldUnavailableMessage.make({ field, message: "compute failed" }),
 		);
-		Queue.offerUnsafe(
-			queue,
-			ReplicantSnapshotMessage.make({ field, value: 1, revision: 1 }),
-		);
+		Queue.offerUnsafe(queue, FieldValueMessage.make({ field, value: 1 }));
 
 		await vi.waitFor(() => expect(received).toEqual([1]));
 		expect(onError).toHaveBeenCalledWith(
-			new FieldUnavailable({
+			FieldUnavailable.make({
 				namespace: ["root"],
-				name: "count",
+				name: "total",
 				detail: "compute failed",
 			}),
 		);

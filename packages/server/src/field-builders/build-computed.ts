@@ -72,8 +72,12 @@ export const buildComputed = Effect.fn("buildComputed")(function* <Decoded>(
 	});
 
 	const subscribe = Effect.fn("subscribe")(function* () {
-		const stream = yield* subscribeEncoded();
-		return stream.pipe(
+		const results = yield* subscribeEncoded();
+		// Fail fast when the current value fails to compute
+		yield* getEncodedNoAuth();
+		return results.pipe(
+			Stream.filterMap((result) => result),
+			Stream.changesWith((previous, next) => previous === next),
 			Stream.mapEffect((value) =>
 				Effect.fromResult(manifest.decode(cloneJson(value))).pipe(migrationDie),
 			),

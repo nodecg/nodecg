@@ -76,10 +76,17 @@ export const FieldValueMessage = Schema.TaggedStruct("value", {
 });
 export type FieldValueMessage = typeof FieldValueMessage.Type;
 
+export const FieldUnavailableMessage = Schema.TaggedStruct("unavailable", {
+	field: ComputedFieldIdentifier,
+	message: Schema.String,
+});
+export type FieldUnavailableMessage = typeof FieldUnavailableMessage.Type;
+
 export const PublishMessage = Schema.Union([
 	ReplicantSnapshotMessage,
 	ReplicantDeltaMessage,
 	FieldValueMessage,
+	FieldUnavailableMessage,
 ]);
 export type PublishMessage = typeof PublishMessage.Type;
 
@@ -87,8 +94,7 @@ export const SubscribeRejectedMessage = Schema.TaggedStruct(
 	"subscribe-rejected",
 	{
 		field: FieldIdentifier,
-		reason: Schema.Literals(["forbidden", "not-found", "unavailable"]),
-		message: Schema.optional(Schema.String),
+		reason: Schema.Literals(["forbidden", "not-found"]),
 	},
 );
 export type SubscribeRejectedMessage = typeof SubscribeRejectedMessage.Type;

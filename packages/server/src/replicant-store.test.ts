@@ -1094,22 +1094,27 @@ describe("subscribeComputed", () => {
 				});
 			});
 			const stream = yield* store.subscribeComputed(["ns"], "tens");
-			const received: Schema.Json[] = [];
-			yield* Stream.runForEach(stream, (value) =>
-				Effect.sync(() => received.push(value)),
+			const received: ComputedResult[] = [];
+			yield* Stream.runForEach(stream, (result) =>
+				Effect.sync(() => received.push(result)),
 			).pipe(Effect.forkChild);
 
-			yield* waitFor(() => expect(received).toEqual([{ tens: 1 }]));
+			yield* waitFor(() =>
+				expect(received).toEqual([Result.succeed({ tens: 1 })]),
+			);
 			yield* store.commit(["ns"], "a", () => Effect.succeed(15));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(27));
 			yield* waitFor(() =>
-				expect(received).toEqual([{ tens: 1 }, { tens: 2 }]),
+				expect(received).toEqual([
+					Result.succeed({ tens: 1 }),
+					Result.succeed({ tens: 2 }),
+				]),
 			);
 		}),
 	);
 
 	test(
-		"a failing evaluation is skipped and the stream continues",
+		"streams a failing evaluation and continues",
 		Effect.gen(function* () {
 			const store = yield* ReplicantStoreService;
 			const readA = yield* store.initializeReplicant(
@@ -1133,20 +1138,32 @@ describe("subscribeComputed", () => {
 				return Result.succeed(value);
 			});
 			const stream = yield* store.subscribeComputed(["ns"], "c");
-			const received: Schema.Json[] = [];
-			yield* Stream.runForEach(stream, (value) =>
-				Effect.sync(() => received.push(value)),
+			const received: ComputedResult[] = [];
+			yield* Stream.runForEach(stream, (result) =>
+				Effect.sync(() => received.push(result)),
 			).pipe(Effect.forkChild);
 
-			yield* waitFor(() => expect(received).toEqual([1]));
+			yield* waitFor(() => expect(received).toEqual([Result.succeed(1)]));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(2));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(3));
-			yield* waitFor(() => expect(received).toEqual([1, 3]));
+			yield* waitFor(() =>
+				expect(received).toEqual([
+					Result.succeed(1),
+					Result.fail(
+						ComputedComputeError.make({
+							namespace: ["ns"],
+							name: "c",
+							cause: new Error("boom"),
+						}),
+					),
+					Result.succeed(3),
+				]),
+			);
 		}),
 	);
 
 	test(
-		"recovering to the value from before a failure is no change",
+		"streams a value after a failure even when it is unchanged",
 		Effect.gen(function* () {
 			const store = yield* ReplicantStoreService;
 			const readA = yield* store.initializeReplicant(
@@ -1170,24 +1187,39 @@ describe("subscribeComputed", () => {
 				return Result.succeed({ value });
 			});
 			const stream = yield* store.subscribeComputed(["ns"], "c");
-			const received: Schema.Json[] = [];
-			yield* Stream.runForEach(stream, (value) =>
-				Effect.sync(() => received.push(value)),
+			const received: ComputedResult[] = [];
+			yield* Stream.runForEach(stream, (result) =>
+				Effect.sync(() => received.push(result)),
 			).pipe(Effect.forkChild);
 
-			yield* waitFor(() => expect(received).toEqual([{ value: 1 }]));
+			yield* waitFor(() =>
+				expect(received).toEqual([Result.succeed({ value: 1 })]),
+			);
 			yield* store.commit(["ns"], "a", () => Effect.succeed(2));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(1));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(2));
 			yield* store.commit(["ns"], "a", () => Effect.succeed(3));
+			const failure = Result.fail(
+				ComputedComputeError.make({
+					namespace: ["ns"],
+					name: "c",
+					cause: new Error("boom"),
+				}),
+			);
 			yield* waitFor(() =>
-				expect(received).toEqual([{ value: 1 }, { value: 3 }]),
+				expect(received).toEqual([
+					Result.succeed({ value: 1 }),
+					failure,
+					Result.succeed({ value: 1 }),
+					failure,
+					Result.succeed({ value: 3 }),
+				]),
 			);
 		}),
 	);
 
 	test(
-		"fails the subscribe when the current value cannot be produced",
+		"seeds with the current failure and keeps streaming",
 		Effect.gen(function* () {
 			const store = yield* ReplicantStoreService;
 			const readA = yield* store.initializeReplicant(
@@ -1210,11 +1242,25 @@ describe("subscribeComputed", () => {
 				}
 				return Result.succeed(value);
 			});
-			const exit = yield* Effect.scoped(
-				store.subscribeComputed(["ns"], "c"),
-			).pipe(Effect.exit);
-			assert(Exit.isFailure(exit));
-			expect(Cause.pretty(exit.cause)).toContain("boom");
+			const stream = yield* store.subscribeComputed(["ns"], "c");
+			const received: ComputedResult[] = [];
+			yield* Stream.runForEach(stream, (result) =>
+				Effect.sync(() => received.push(result)),
+			).pipe(Effect.forkChild);
+
+			yield* store.commit(["ns"], "a", () => Effect.succeed(3));
+			yield* waitFor(() =>
+				expect(received).toEqual([
+					Result.fail(
+						ComputedComputeError.make({
+							namespace: ["ns"],
+							name: "c",
+							cause: new Error("boom"),
+						}),
+					),
+					Result.succeed(3),
+				]),
+			);
 		}),
 	);
 
