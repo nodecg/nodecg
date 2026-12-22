@@ -423,6 +423,33 @@ describe("lifecycle hooks", () => {
 	);
 
 	testInMemory(
+		"passes the data folder and the namespace path to beforeLoad",
+		Effect.gen(function* () {
+			const dataDir = join(tmpdir(), "nodecg-data");
+			const beforeLoad = vi.fn();
+			const child = implementNamespace(defineNamespace("child", {}), {
+				beforeLoad,
+			});
+			const parent = implementNamespace(
+				defineNamespace("parent", { children: { child: child.manifest } }),
+				{ children: { child } },
+			);
+
+			yield* loadNamespaceEffect(parent).pipe(
+				Effect.provide(
+					ConfigProvider.layer(
+						ConfigProvider.fromEnvRecord({ DATA_DIR: dataDir }),
+					),
+				),
+			);
+
+			expect(beforeLoad.mock.calls).toEqual([
+				[{ dataDir, namespacePath: ["parent", "child"] }],
+			]);
+		}),
+	);
+
+	testInMemory(
 		"runs afterLoad after onLoad",
 		Effect.gen(function* () {
 			const calls: string[] = [];

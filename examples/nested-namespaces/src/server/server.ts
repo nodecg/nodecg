@@ -1,5 +1,5 @@
 import { tickerNamespace } from "@nodecg-private/example-plugin-ticker/server";
-import { timeNamespace } from "@nodecg-private/example-plugin-time/server";
+import { implementTime } from "@nodecg-private/example-plugin-time/server";
 import { pagesNamespace } from "@nodecg-private/example-vite-pages/server";
 import { implementNamespace, loadNamespace } from "@nodecg/server";
 
@@ -10,7 +10,7 @@ const showNamespace = implementNamespace(showManifest, {
 	children: {
 		pages: pagesNamespace,
 		ticker: tickerNamespace,
-		time: timeNamespace,
+		time: implementTime(),
 	},
 	implementComputed: {
 		visibleMessages: (ctx) => {

@@ -143,11 +143,13 @@ export interface LoadedNamespace<S extends WidestNamespaceFields> {
 	readonly logger: NamespaceLogger;
 }
 
+export type BeforeLoadContext = {
+	readonly dataDir: string;
+	readonly namespacePath: NamespacePath;
+};
+
 export type OnLoadContext<S extends WidestNamespaceFields> =
-	LoadedNamespace<S> & {
-		readonly dataDir: string;
-		readonly namespacePath: NamespacePath;
-	};
+	LoadedNamespace<S> & BeforeLoadContext;
 
 export type OnLoad<S extends WidestNamespaceFields> = (
 	ctx: OnLoadContext<S>,
@@ -161,7 +163,7 @@ export type AfterListenContext<S extends WidestNamespaceFields> =
 	OnLoadContext<S> & { readonly address: string };
 
 export type LifecycleHooks<S extends WidestNamespaceFields> = {
-	readonly beforeLoad?: () => Promisable<void>;
+	readonly beforeLoad?: (ctx: BeforeLoadContext) => Promisable<void>;
 	readonly afterLoad?: LifecycleHook<S>;
 	readonly beforeListen?: LifecycleHook<S>;
 	readonly afterListen?: (ctx: AfterListenContext<S>) => Promisable<void>;

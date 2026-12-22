@@ -225,7 +225,9 @@ const prepareNamespace = Effect.fn("prepareNamespace")(function* <
 
 	const beforeLoad = implemented.impl?.beforeLoad;
 	if (typeof beforeLoad !== "undefined") {
-		yield* runHook("beforeLoad", beforeLoad);
+		yield* runHook("beforeLoad", () =>
+			beforeLoad({ dataDir, namespacePath: namespace }),
+		);
 	}
 	const { fields, handles } = yield* buildNamespace(
 		namespace,

@@ -96,6 +96,7 @@ export {
 	type ImplementedNamespace,
 	type LoadedNamespace,
 	type AfterListenContext,
+	type BeforeLoadContext,
 	type LifecycleHooks,
 	type OnLoad,
 	type OnLoadContext,
