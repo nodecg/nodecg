@@ -1,6 +1,7 @@
 export {
 	loadNamespaceEffect,
 	loadNamespace,
+	LifecycleHookError,
 	OnLoadError,
 	ShutdownMessageError,
 	type LoadedRoot,
@@ -94,6 +95,8 @@ export {
 	type FrontendConfig,
 	type ImplementedNamespace,
 	type LoadedNamespace,
+	type AfterListenContext,
+	type LifecycleHooks,
 	type OnLoad,
 	type OnLoadContext,
 	type ReplicantField,

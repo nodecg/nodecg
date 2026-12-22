@@ -153,6 +153,22 @@ export type OnLoad<S extends WidestNamespaceFields> = (
 	ctx: OnLoadContext<S>,
 ) => Promisable<void | (() => Promisable<void>)>;
 
+type LifecycleHook<S extends WidestNamespaceFields> = (
+	ctx: OnLoadContext<S>,
+) => Promisable<void>;
+
+export type AfterListenContext<S extends WidestNamespaceFields> =
+	OnLoadContext<S> & { readonly address: string };
+
+export type LifecycleHooks<S extends WidestNamespaceFields> = {
+	readonly beforeLoad?: () => Promisable<void>;
+	readonly afterLoad?: LifecycleHook<S>;
+	readonly beforeListen?: LifecycleHook<S>;
+	readonly afterListen?: (ctx: AfterListenContext<S>) => Promisable<void>;
+	readonly beforeUnload?: LifecycleHook<S>;
+	readonly onLoad?: OnLoad<S>;
+};
+
 export type RpcReplicantAccessor<in out Decoded> = {
 	readonly get: () => Decoded;
 	readonly set: (value: Decoded) => Promise<void>;
@@ -238,7 +254,6 @@ export type NamespaceOptions<in out S extends WidestNamespaceFields> = {
 		S["children"]
 	>;
 	readonly implementRpc?: ImplementRpc<S>;
-	readonly onLoad?: OnLoad<S>;
 };
 
 export type RequiredOptions<S extends WidestNamespaceFields> = ([
@@ -274,11 +289,12 @@ export interface ImplementedNamespace<
 > {
 	readonly manifest: NamespaceManifest<string, S, string, CustomRoutes>;
 	readonly impl:
-		| (NamespaceOptions<S> & {
-				readonly frontend?: FrontendConfig;
-				readonly children?: ImplementedChildren<S["children"]>;
-				readonly implementCustomRoute?: ImplementCustomRoute<S, CustomRoutes>;
-		  })
+		| (NamespaceOptions<S> &
+				LifecycleHooks<S> & {
+					readonly frontend?: FrontendConfig;
+					readonly children?: ImplementedChildren<S["children"]>;
+					readonly implementCustomRoute?: ImplementCustomRoute<S, CustomRoutes>;
+				})
 		| undefined;
 }
 
@@ -315,8 +331,7 @@ export function implementNamespace<
 		? [
 				options?: {
 					readonly frontend?: FrontendConfig;
-					readonly onLoad?: OnLoad<S>;
-				},
+				} & LifecycleHooks<S>,
 			]
 		: [
 				impl: RequiredOptions<S> &
@@ -330,9 +345,8 @@ export function implementNamespace<
 						keyof CustomRoutes,
 						ImplementCustomRoute<S, CustomRoutes>
 					> &
-					RequiredIfAnyKey<"frontend", PageNames<Pages>, FrontendConfig> & {
-						readonly onLoad?: OnLoad<S>;
-					},
+					RequiredIfAnyKey<"frontend", PageNames<Pages>, FrontendConfig> &
+					LifecycleHooks<S>,
 			]
 ): ImplementedNamespace<S, CustomRoutes> {
 	const [impl] = rest;

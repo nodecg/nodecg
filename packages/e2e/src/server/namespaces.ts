@@ -19,6 +19,7 @@ export const fixture = implementNamespace(fixtureManifest, {
 		secret: () => "classified",
 		producerOnly: () => "producers-only",
 		membersOnly: () => "members-only",
+		lifecycle: () => [],
 	},
 	implementComputed: {
 		doubledCount: (ctx) => ctx.replicant.count.get() * 2,
@@ -37,6 +38,14 @@ export const fixture = implementNamespace(fixtureManifest, {
 	frontend: {
 		dir: [import.meta.resolve("../../assets/frontend")],
 	},
+	afterLoad: (ctx) => ctx.replicant.lifecycle.set(["afterLoad"]),
+	beforeListen: (ctx) =>
+		ctx.replicant.lifecycle.update((hooks) => [...hooks, "beforeListen"]),
+	afterListen: (ctx) =>
+		ctx.replicant.lifecycle.update((hooks) => [
+			...hooks,
+			`afterListen ${ctx.address}`,
+		]),
 });
 
 export const library = implementNamespace(libraryManifest, {

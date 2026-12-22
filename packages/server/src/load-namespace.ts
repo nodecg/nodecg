@@ -40,6 +40,7 @@ import {
 } from "effect";
 import { HttpRouter, UrlParams } from "effect/http";
 import { Reactivity } from "effect/reactivity";
+import type { Promisable } from "type-fest";
 
 import {
 	type AuthProvider,
@@ -102,6 +103,22 @@ export class OnLoadError extends Schema.TaggedError<OnLoadError>()(
 	{ namespace: NamespacePath, cause: Schema.Defect() },
 ) {
 	override readonly message = `onLoad for namespace "${formatNamespacePath(this.namespace)}" failed`;
+}
+
+export class LifecycleHookError extends Schema.TaggedError<LifecycleHookError>()(
+	"LifecycleHookError",
+	{
+		namespace: NamespacePath,
+		hook: Schema.Literals([
+			"beforeLoad",
+			"afterLoad",
+			"beforeListen",
+			"afterListen",
+		]),
+		cause: Schema.Defect(),
+	},
+) {
+	override readonly message = `${this.hook} for namespace "${formatNamespacePath(this.namespace)}" failed`;
 }
 
 export class ShutdownMessageError extends Schema.TaggedError<ShutdownMessageError>()(
@@ -193,6 +210,23 @@ const prepareNamespace = Effect.fn("prepareNamespace")(function* <
 	children: ApplyLambdaToObjectValues<NamespaceHandlesLambda, S["children"]>,
 	dataDir: string,
 ) {
+	const runHook = (
+		hook: LifecycleHookError["hook"],
+		run: () => Promisable<void>,
+	) =>
+		Effect.tryPromise({
+			try: async () => run(),
+			catch: (cause) => LifecycleHookError.make({ namespace, hook, cause }),
+		}).pipe(
+			Effect.withSpan(hook, {
+				attributes: { namespace: formatNamespacePath(namespace) },
+			}),
+		);
+
+	const beforeLoad = implemented.impl?.beforeLoad;
+	if (typeof beforeLoad !== "undefined") {
+		yield* runHook("beforeLoad", beforeLoad);
+	}
 	const { fields, handles } = yield* buildNamespace(
 		namespace,
 		implemented,
@@ -203,6 +237,35 @@ const prepareNamespace = Effect.fn("prepareNamespace")(function* <
 		dataDir,
 		namespacePath: namespace,
 	};
+	const afterLoad = implemented.impl?.afterLoad;
+	const beforeUnload = implemented.impl?.beforeUnload;
+	const runAfterLoad = Effect.gen(function* () {
+		if (typeof afterLoad !== "undefined") {
+			yield* runHook("afterLoad", () => afterLoad(ctx));
+		}
+		if (typeof beforeUnload !== "undefined") {
+			yield* Effect.addFinalizer(() =>
+				Effect.tryPromise(async () => beforeUnload(ctx)).pipe(
+					Effect.catchTag("UnknownError", (error) =>
+						Effect.logError(
+							`beforeUnload for namespace "${formatNamespacePath(namespace)}" threw`,
+							error,
+						),
+					),
+				),
+			);
+		}
+	});
+	const beforeListen = implemented.impl?.beforeListen;
+	const runBeforeListen =
+		typeof beforeListen === "undefined"
+			? Effect.void
+			: runHook("beforeListen", () => beforeListen(ctx));
+	const afterListen = implemented.impl?.afterListen;
+	const runAfterListen = (address: string) =>
+		typeof afterListen === "undefined"
+			? Effect.void
+			: runHook("afterListen", () => afterListen({ ...ctx, address }));
 	const onLoad = implemented.impl?.onLoad;
 	const runOnLoad =
 		typeof onLoad === "undefined"
@@ -239,7 +302,15 @@ const prepareNamespace = Effect.fn("prepareNamespace")(function* <
 	const roleLinks = resolveRoleLinks(namespace, implemented.manifest);
 	return {
 		handles,
-		prepared: { namespace, registered, runOnLoad, roleLinks },
+		prepared: {
+			namespace,
+			registered,
+			runOnLoad,
+			runAfterLoad,
+			runBeforeListen,
+			runAfterListen,
+			roleLinks,
+		},
 	};
 });
 
@@ -410,9 +481,15 @@ export const loadNamespaceEffect = Effect.fn(
 				{ concurrency: "unbounded", discard: true },
 			);
 
-			yield* Effect.forEach(prepared, ({ runOnLoad }) => runOnLoad, {
-				discard: true,
-			});
+			yield* Effect.forEach(
+				prepared,
+				({ runOnLoad, runAfterLoad }) =>
+					Effect.gen(function* () {
+						yield* runOnLoad;
+						yield* runAfterLoad;
+					}),
+				{ discard: true },
+			);
 
 			const httpServer = yield* makeNodeHttpServer();
 			const enableRequestLog = yield* config.enableRequestLog;
@@ -420,10 +497,15 @@ export const loadNamespaceEffect = Effect.fn(
 				disableLogger: !enableRequestLog,
 				middleware: logServerError,
 			});
-			const ServerLive = (
-				typeof options?.onReady === "undefined"
-					? serve
-					: reportReady(serve, options.onReady)
+			const ServerLive = reportReady(serve, (address) =>
+				Effect.gen(function* () {
+					options?.onReady?.(address);
+					yield* Effect.forEach(
+						prepared,
+						({ runAfterListen }) => runAfterListen(address),
+						{ discard: true },
+					);
+				}),
 			).pipe(
 				Layer.provide(Layer.succeed(NamespaceRegistryService, registry)),
 				Layer.provide(Layer.succeed(RoleLinks, roleLinks)),
@@ -468,7 +550,14 @@ export const loadNamespaceEffect = Effect.fn(
 				process.emit("SIGINT");
 			});
 
-			const start = Layer.launch(ServerLive).pipe(
+			const start = Effect.gen(function* () {
+				yield* Effect.forEach(
+					prepared,
+					({ runBeforeListen }) => runBeforeListen,
+					{ discard: true },
+				);
+				return yield* Layer.launch(ServerLive);
+			}).pipe(
 				Effect.provide(serverContext),
 				Effect.raceFirst(shutdownMessage),
 				Effect.satisfiesServicesType<never>(),

@@ -12,7 +12,9 @@ describe("reportReady", () => {
 			const serve = vi.fn<Parameters<typeof HttpServer.make>[0]["serve"]>(
 				() => Effect.void,
 			);
-			const onReady = vi.fn<(address: string) => void>();
+			const onReady = vi.fn<(address: string) => Effect.Effect<void>>(
+				() => Effect.void,
+			);
 			const address = yield* Effect.fromResult(
 				NetAddress.inetAddressFromIpString("127.0.0.1", 4567),
 			);

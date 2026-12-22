@@ -48,6 +48,10 @@ export const fixtureManifest = defineNamespace("e2e", {
 			schema: Schema.String,
 			permission: { read: { member: "allow" } },
 		},
+		lifecycle: {
+			schema: Schema.Array(Schema.String),
+			permission: everyoneRead,
+		},
 	},
 	computed: {
 		doubledCount: { schema: Schema.Finite, permission: everyoneRead },

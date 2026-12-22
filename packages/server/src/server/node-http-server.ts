@@ -15,12 +15,10 @@ export const makeNodeHttpServer = Effect.fn("makeNodeHttpServer")(function* () {
 	});
 });
 
-export const reportReady = <A, E, R>(
+export const reportReady = <A, E, R, ReadyE>(
 	serve: Layer.Layer<A, E, R>,
-	onReady: (address: string) => void,
+	onReady: (address: string) => Effect.Effect<void, ReadyE>,
 ) =>
-	Layer.effectDiscard(
-		HttpServer.addressFormattedWith((address) =>
-			Effect.sync(() => onReady(address)),
-		),
-	).pipe(Layer.provideMerge(serve));
+	Layer.effectDiscard(HttpServer.addressFormattedWith(onReady)).pipe(
+		Layer.provideMerge(serve),
+	);

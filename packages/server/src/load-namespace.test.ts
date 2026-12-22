@@ -22,6 +22,7 @@ import {
 	loadNamespaceEffect,
 	ConflictingSharedImplementations,
 	DuplicateSharedNamespace,
+	LifecycleHookError,
 	MissingFrontend,
 	SharedNamespaceCaseClash,
 	UnimplementedChild,
@@ -389,6 +390,141 @@ describe("onLoad", () => {
 			const error = yield* loadNamespaceEffect(stats).pipe(Effect.flip);
 
 			expect(error.cause).toBe("no connection");
+		}),
+	);
+});
+
+describe("lifecycle hooks", () => {
+	testInMemory(
+		"runs beforeLoad before the replicants are seeded",
+		Effect.gen(function* () {
+			const calls: string[] = [];
+			const child = implementNamespace(
+				defineNamespace("child", {
+					replicant: { value: { schema: Schema.FiniteFromString } },
+				}),
+				{
+					beforeLoad: () => {
+						calls.push("beforeLoad");
+					},
+					seedReplicant: {
+						value: () => {
+							calls.push("seed");
+							return 0;
+						},
+					},
+				},
+			);
+
+			yield* loadNamespaceEffect(child);
+
+			expect(calls).toEqual(["beforeLoad", "seed"]);
+		}),
+	);
+
+	testInMemory(
+		"runs afterLoad after onLoad",
+		Effect.gen(function* () {
+			const calls: string[] = [];
+			const child = implementNamespace(
+				defineNamespace("child", {
+					replicant: { value: { schema: Schema.FiniteFromString } },
+				}),
+				{
+					seedReplicant: { value: () => 1 },
+					onLoad: () => {
+						calls.push("onLoad");
+					},
+					afterLoad: (ctx) => {
+						calls.push(`afterLoad:${ctx.replicant.value.get()}`);
+					},
+				},
+			);
+
+			yield* loadNamespaceEffect(child);
+
+			expect(calls).toEqual(["onLoad", "afterLoad:1"]);
+		}),
+	);
+
+	testInMemory(
+		"runs beforeUnload in reverse load order",
+		Effect.gen(function* () {
+			const calls: string[] = [];
+			const child = implementNamespace(
+				defineNamespace("child", {
+					replicant: { value: { schema: Schema.FiniteFromString } },
+				}),
+				{
+					seedReplicant: { value: () => 1 },
+					beforeUnload: (ctx) => {
+						calls.push(`child:${ctx.replicant.value.get()}`);
+					},
+				},
+			);
+			const parent = implementNamespace(
+				defineNamespace("parent", { children: { child: child.manifest } }),
+				{
+					children: { child },
+					beforeUnload: () => {
+						calls.push("parent");
+					},
+				},
+			);
+
+			yield* Effect.scoped(loadNamespaceEffect(parent));
+
+			expect(calls).toEqual(["parent", "child:1"]);
+		}),
+	);
+
+	testInMemory(
+		"runs beforeUnload only where afterLoad finished",
+		Effect.gen(function* () {
+			const calls: string[] = [];
+			const child = implementNamespace(defineNamespace("child", {}), {
+				beforeUnload: () => {
+					calls.push("child");
+				},
+			});
+			const parent = implementNamespace(
+				defineNamespace("parent", { children: { child: child.manifest } }),
+				{
+					children: { child },
+					afterLoad: async () => {
+						throw new Error("no connection");
+					},
+					beforeUnload: () => {
+						calls.push("parent");
+					},
+				},
+			);
+
+			yield* Effect.scoped(loadNamespaceEffect(parent)).pipe(Effect.flip);
+
+			expect(calls).toEqual(["child"]);
+		}),
+	);
+
+	testInMemory(
+		"a rejecting hook fails the load as LifecycleHookError",
+		Effect.gen(function* () {
+			const child = implementNamespace(defineNamespace("child", {}), {
+				beforeLoad: async () => {
+					throw new Error("no connection");
+				},
+			});
+
+			const error = yield* loadNamespaceEffect(child).pipe(Effect.flip);
+
+			expect(error).toEqual(
+				LifecycleHookError.make({
+					namespace: ["child"],
+					hook: "beforeLoad",
+					cause: new Error("no connection"),
+				}),
+			);
+			expect(error.message).toBe('beforeLoad for namespace "child" failed');
 		}),
 	);
 });
