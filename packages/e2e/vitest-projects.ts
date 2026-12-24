@@ -61,6 +61,7 @@ export const projects = await Promise.all(
 			test: {
 				name: `e2e-${browser}`,
 				sequence: { groupOrder: index + 2 }, // 0 and 1 are unit tests
+				fileParallelism: false,
 				include: ["tests/**/*.test.{ts,tsx}"],
 				env: { E2E_BACKENDS: encodeBackends(backends) },
 				api: { port: vitePort, strictPort: true },
