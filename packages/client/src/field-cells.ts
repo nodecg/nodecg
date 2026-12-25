@@ -58,8 +58,12 @@ import {
 	MessageChannelService,
 } from "./services/message-channel/message-channel.ts";
 
-export type TerminalFieldFailure = FieldNotFound | FieldPermissionDenied;
-export type FieldFailure = TerminalFieldFailure | FieldUnavailable;
+export const FieldFailure = Schema.Union([
+	FieldNotFound,
+	FieldPermissionDenied,
+	FieldUnavailable,
+]);
+export type FieldFailure = typeof FieldFailure.Type;
 
 const isCold = Loadable.$is("Cold");
 const isConnectionStatus = Schema.is(ConnectionStatus);

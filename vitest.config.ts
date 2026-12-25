@@ -34,6 +34,7 @@ export default defineConfig({
 				},
 			},
 			{
+				define: { IS_REACT_ACT_ENVIRONMENT: "true" },
 				test: {
 					name: "browser-unit",
 					sequence: {

@@ -34,7 +34,7 @@
 		"vitest-mock-extended": "^6.0.1"
 	},
 	"peerDependencies": {
-		"@nodecg/browser": "^3.0.0-alpha.7",
+		"@nodecg/browser": "workspace:^",
 		"react": "^19.0.0"
 	}
 }

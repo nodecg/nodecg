@@ -1,176 +1,224 @@
-import { FieldPermissionDenied, type ReplicantField } from "@nodecg/browser";
-import { type ReactNode, startTransition, Suspense } from "react";
-import { createRoot, type RootOptions } from "react-dom/client";
-import { expect, onTestFinished, test, vi } from "vitest";
+import {
+	type FieldFailure,
+	FieldPermissionDenied,
+	FieldUnavailable,
+	type ReplicantField,
+} from "@nodecg/browser";
+import {
+	act,
+	Profiler,
+	type ReactNode,
+	startTransition,
+	Suspense,
+} from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { mock } from "vitest-mock-extended";
 
 import { useField } from "./field.ts";
 
-const error = FieldPermissionDenied.make({
+const denied = FieldPermissionDenied.make({
+	namespace: ["root"],
+	name: "count",
+});
+
+const unavailable = FieldUnavailable.make({
 	namespace: ["root"],
 	name: "count",
 });
 
 const fieldStub = () => {
 	const field = mock<ReplicantField<number>>();
-	const { promise, resolve } = Promise.withResolvers<number>();
-	field.get.mockReturnValue(promise);
-	const subscribers = new Set<(value: number) => void>();
-	field.subscribe.mockImplementation((onValue, onError) => {
-		const deliver = (value: number) => void onValue(value, undefined);
-		subscribers.add(deliver);
-		void field.get().then(deliver, onError);
+	const first = Promise.withResolvers<number>();
+	field.get.mockReturnValue(first.promise);
+	const listeners = new Set<Parameters<typeof field.subscribe>>();
+	field.subscribe.mockImplementation((...listener) => {
+		const [onValue, onError] = listener;
+		listeners.add(listener);
+		void field.get().then((value) => onValue(value, undefined), onError);
 		return () => {
-			subscribers.delete(deliver);
+			listeners.delete(listener);
 		};
 	});
-	const push = (value: number) => {
-		resolve(value);
+	const set = (value: number) => {
+		first.resolve(value);
 		field.get.mockResolvedValue(value);
-		for (const deliver of subscribers) {
-			deliver(value);
+		for (const [onValue] of listeners) {
+			void onValue(value, undefined);
 		}
 	};
-	return { field, push };
+	const fail = (failure: FieldFailure) => {
+		first.reject(failure);
+		field.get.mockRejectedValue(failure);
+		for (const [, onError] of listeners) {
+			onError?.(failure);
+		}
+	};
+	return { field, set, fail, listening: () => listeners.size };
 };
 
-const Count = ({ field }: { field: ReplicantField<number> }) => (
-	<p>{useField(field)}</p>
-);
+const Count = ({ field }: { field: ReplicantField<number> }) => {
+	const count = useField(field);
+	return <p>{count}</p>;
+};
 
-const LoadingBoundary = ({ children }: { children: ReactNode }) => (
-	<Suspense fallback={<p>loading</p>}>{children}</Suspense>
-);
-
-const render = (node: ReactNode, options?: RootOptions) => {
+const render = async (node: ReactNode) => {
 	const container = document.createElement("div");
 	document.body.append(container);
-	const root = createRoot(container, options);
-	onTestFinished(() => {
-		root.unmount();
+	const root = createRoot(container);
+	const unmount = () => act(async () => root.unmount());
+	onTestFinished(async () => {
+		await unmount();
 		container.remove();
 	});
-	root.render(<LoadingBoundary>{node}</LoadingBoundary>);
-	return { container, root };
+	const screens: string[] = [];
+	const recordScreen = () => {
+		if (screens.at(-1) !== container.innerText) {
+			screens.push(container.innerText);
+		}
+	};
+	const rerender = (next: ReactNode) =>
+		root.render(
+			<Profiler id="screen" onRender={recordScreen}>
+				<Suspense fallback={<p>loading</p>}>{next}</Suspense>
+			</Profiler>,
+		);
+	await act(async () => rerender(node));
+	return { screens, rerender, unmount };
 };
 
-test("suspends until the first value", async () => {
-	const { push, field } = fieldStub();
+describe("first load", () => {
+	test("suspends until the first value", async () => {
+		const { field, set } = fieldStub();
 
-	const { container } = render(<Count field={field} />);
-	await vi.waitFor(() => expect(container.textContent).toBe("loading"));
-	expect(field.subscribe).not.toHaveBeenCalled();
+		const { screens } = await render(<Count field={field} />);
+		expect(screens).toEqual(["loading"]);
 
-	push(1);
-	await vi.waitFor(() => expect(container.textContent).toBe("1"));
-});
-
-test("renders a new value", async () => {
-	const { push, field } = fieldStub();
-	const { container } = render(<Count field={field} />);
-	push(1);
-	await vi.waitFor(() => expect(container.textContent).toBe("1"));
-
-	push(2);
-	await vi.waitFor(() => expect(container.textContent).toBe("2"));
-});
-
-test("throws a failure to the error boundary", async () => {
-	const { field } = fieldStub();
-	field.get.mockRejectedValue(error);
-	const onUncaughtError = vi.fn();
-
-	render(<Count field={field} />, { onUncaughtError });
-	await vi.waitFor(() =>
-		expect(onUncaughtError).toHaveBeenCalledWith(error, expect.anything()),
-	);
-});
-
-test("loads again after a failed first load", async () => {
-	const { push, field } = fieldStub();
-	field.get.mockRejectedValue(error);
-	const onUncaughtError = vi.fn();
-	const { container, root } = render(<Count field={field} />, {
-		onUncaughtError,
+		await act(async () => set(1));
+		expect(screens).toEqual(["loading", "1"]);
 	});
-	await vi.waitFor(() =>
-		expect(onUncaughtError).toHaveBeenCalledWith(error, expect.anything()),
-	);
 
-	push(1);
-	root.render(
-		<LoadingBoundary>
-			<Count field={field} />
-		</LoadingBoundary>,
-	);
-	await vi.waitFor(() => expect(container.textContent).toBe("1"));
+	test("suspends while unavailable until the field recovers", async () => {
+		const { field, set, fail } = fieldStub();
+		const { screens } = await render(<Count field={field} />);
+
+		await act(async () => fail(unavailable));
+		expect(screens).toEqual(["loading"]);
+
+		await act(async () => set(1));
+		expect(screens).toEqual(["loading", "1"]);
+	});
+
+	test("throws a failure", async () => {
+		const { field, fail } = fieldStub();
+		const { screens } = await render(<Count field={field} />);
+
+		await expect(act(async () => fail(denied))).rejects.toBe(denied);
+		expect(screens).toEqual(["loading"]);
+	});
 });
 
-test("switches to another field", async () => {
-	const first = fieldStub();
-	const second = fieldStub();
-	const onRender = vi.fn<(value: number) => void>();
-	const Value = ({ field }: { field: ReplicantField<number> }) => {
-		const value = useField(field);
-		onRender(value);
-		return <p>{value}</p>;
+describe("mounted", () => {
+	const renderShowingOne = async () => {
+		const { field, set, fail } = fieldStub();
+		const { screens } = await render(<Count field={field} />);
+		await act(async () => set(1));
+		return { set, fail, screens };
 	};
-	first.push(1);
-	const { container, root } = render(<Value field={first.field} />);
-	await vi.waitFor(() => expect(container.textContent).toBe("1"));
 
-	onRender.mockClear();
-	root.render(
-		<LoadingBoundary>
-			<Value field={second.field} />
-		</LoadingBoundary>,
-	);
-	await vi.waitFor(() => expect(container.textContent).toContain("loading"));
-	second.push(2);
-	await vi.waitFor(() => expect(container.textContent).toBe("2"));
+	test("renders the next value", async () => {
+		const { set, screens } = await renderShowingOne();
 
-	second.push(3);
-	await vi.waitFor(() => expect(container.textContent).toBe("3"));
-	expect(onRender).not.toHaveBeenCalledWith(1);
+		await act(async () => set(2));
+		expect(screens).toEqual(["loading", "1", "2"]);
+	});
+
+	test("keeps the value while unavailable until the next value", async () => {
+		const { set, fail, screens } = await renderShowingOne();
+
+		await act(async () => fail(unavailable));
+		expect(screens).toEqual(["loading", "1"]);
+
+		await act(async () => set(2));
+		expect(screens).toEqual(["loading", "1", "2"]);
+	});
+
+	test("throws a failure", async () => {
+		const { fail, screens } = await renderShowingOne();
+
+		await expect(act(async () => fail(denied))).rejects.toBe(denied);
+		expect(screens).toEqual(["loading", "1"]);
+	});
+
+	test("throws a failure while unavailable", async () => {
+		const { fail, screens } = await renderShowingOne();
+
+		await act(async () => fail(unavailable));
+		await expect(act(async () => fail(denied))).rejects.toBe(denied);
+		expect(screens).toEqual(["loading", "1"]);
+	});
 });
 
-test("keeps the old value while switching in a transition", async () => {
-	const first = fieldStub();
-	const second = fieldStub();
-	first.push(1);
-	const { container, root } = render(<Count field={first.field} />);
-	await vi.waitFor(() => expect(container.textContent).toBe("1"));
+describe("another field", () => {
+	test("suspends without showing the old value", async () => {
+		const first = fieldStub();
+		const second = fieldStub();
+		const { screens, rerender } = await render(<Count field={first.field} />);
+		await act(async () => first.set(1));
 
-	startTransition(() => {
-		root.render(
-			<LoadingBoundary>
-				<Count field={second.field} />
-			</LoadingBoundary>,
+		await act(async () => rerender(<Count field={second.field} />));
+		await act(async () => second.set(2));
+		expect(screens).toEqual(["loading", "1", "loading", "2"]);
+	});
+
+	test("keeps the old value in a transition", async () => {
+		const first = fieldStub();
+		const second = fieldStub();
+		const { screens, rerender } = await render(<Count field={first.field} />);
+		await act(async () => first.set(1));
+
+		await act(async () =>
+			startTransition(() => rerender(<Count field={second.field} />)),
 		);
+		expect(screens).toEqual(["loading", "1"]);
+
+		await act(async () => second.set(2));
+		expect(screens).toEqual(["loading", "1", "2"]);
 	});
-	await vi.waitFor(() => expect(second.field.get).toHaveBeenCalled());
-	expect(container.textContent).toBe("1");
-	second.push(2);
-	await vi.waitFor(() => expect(container.textContent).toBe("2"));
 });
 
-test("loads again after a remount", async () => {
-	const { push, field } = fieldStub();
-	const onRender = vi.fn<(value: number) => void>();
-	const Value = () => {
-		const value = useField(field);
-		onRender(value);
-		return <p>{value}</p>;
-	};
-	const first = render(<Value />);
-	push(1);
-	await vi.waitFor(() => expect(first.container.textContent).toBe("1"));
-	await vi.waitFor(() => expect(field.subscribe).toHaveBeenCalled());
-	first.root.unmount();
-	push(2);
+describe("lifetime", () => {
+	test("listens only while mounted", async () => {
+		const { field, set, listening } = fieldStub();
+		const { unmount } = await render(<Count field={field} />);
+		await act(async () => set(1));
+		expect(listening()).toBe(1);
 
-	onRender.mockClear();
-	const second = render(<Value />);
-	await vi.waitFor(() => expect(second.container.textContent).toBe("2"));
-	expect(onRender).not.toHaveBeenCalledWith(1);
+		await unmount();
+		expect(listening()).toBe(0);
+	});
+
+	test("listens once more while unavailable until the next value", async () => {
+		const { field, set, fail, listening } = fieldStub();
+		await render(<Count field={field} />);
+		await act(async () => set(1));
+
+		await act(async () => fail(unavailable));
+		await act(async () => fail(unavailable));
+		expect(listening()).toBe(2);
+
+		await act(async () => set(2));
+		expect(listening()).toBe(1);
+	});
+
+	test("loads again after a remount", async () => {
+		const { field, set } = fieldStub();
+		const first = await render(<Count field={field} />);
+		await act(async () => set(1));
+		await first.unmount();
+		set(2);
+
+		const second = await render(<Count field={field} />);
+		expect(second.screens).toEqual(["loading", "2"]);
+	});
 });
